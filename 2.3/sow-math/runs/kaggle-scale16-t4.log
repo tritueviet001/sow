@@ -1,0 +1,392 @@
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "data_warm": 1, "do_bench": 0, "do_ckpt_equiv": 0, "do_dpcheck": 0, "do_eval": 0, "do_gradcheck": 0, "do_plan": 1, "do_train": 0, "do_vocab_map": 0, "dpres": 0, "dpres_split": 12, "dpres_steps": 30, "eval_gpu": 1, "eval_limit": 60, "exit_tokens": 0, "head_size": 64, "hf_file": "data_pkg/math_add8m.bin", "hf_repo": "tritueviet/sow-math", "hf_token": "", "lr_final": 6e-05, "lr_init": 0.0006, "mucut": 0, "mucut_steps": 40, "muon_lr": 30, "n_embd": 768, "n_layer": 12, "out_dir": "/kaggle/working/run1", "ovl": 0, "ovl_ring": "2,8,23@16", "ovl_steps": 40, "phases": 0, "pinab": 0, "pinab_steps": 40, "probe": 0, "probe_steps": 60, "resume_leg": 0, "resume_steps": 0, "save_every": 0, "scale": 1, "scale_groups": "fit16,plan13", "scale_peak": 14.56, "scale_steps": 12, "scale_warm": 3, "seed": 42, "shm_mb": 0, "sm": 75, "train_accum": 3, "train_ctx_len": 1024, "train_grad_ckpt": 1, "train_micro_bsz": 2, "train_opt": "adamw", "train_steps": 120, "train_zero_cut": "", "vocab_map": "auto", "vocab_size": 65536, "warmup_steps": 267, "world": 1}
+[setup] 31 files under /kaggle/working/sow22
+
+########## 0. the card ##########
+[09:47:03] $ nvcc --version | tail -2
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+[09:47:03] $ nvidia-smi -L
+GPU 0: Tesla T4 (UUID: GPU-3ea74284-bc39-f0e4-7c71-371e99151123)
+GPU 1: Tesla T4 (UUID: GPU-438640fc-32fd-e1af-3b38-23267d1fd714)
+[09:47:03] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, Tesla T4, 15360 MiB
+1, Tesla T4, 15360 MiB
+[09:47:03] $ nproc; grep -c ^processor /proc/cpuinfo
+4
+4
+[09:47:03] $ free -g | head -2
+               total        used        free      shared  buff/cache   available
+Mem:              31           1          26           0           4          30
+[09:47:03] $ df -h /dev/shm | tail -1
+shm              14G     0   14G   0% /dev/shm
+
+########## 1. build for sm_75 ##########
+[09:47:03] $ make SM=75 -j2 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/wkv7.cu -o src/wkv7.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/model.cu -o src/model.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/adamw.cu -o src/adamw.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/muon.cu -o src/muon.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/adafactor.cu -o src/adafactor.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ddp.cu -o src/ddp.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/vocab.cu -o src/vocab.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+[09:47:30] $ make SM=75 -j2 vocab_check
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/vocab.cu tests/vocab_check.cu -o build/vocab_check -L/usr/local/cuda/lib64
+[09:47:36] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_75.cubin
+ELF file    2: sow_train.2.sm_75.cubin
+ELF file    3: sow_train.3.sm_75.cubin
+ELF file    4: sow_train.4.sm_75.cubin
+ELF file    5: sow_train.5.sm_75.cubin
+ELF file    6: sow_train.6.sm_75.cubin
+ELF file    7: sow_train.7.sm_75.cubin
+ELF file    8: sow_train.8.sm_75.cubin
+ELF file    9: sow_train.9.sm_75.cubin
+ELF file   10: sow_train.10.sm_75.cubin
+ELF file   11: sow_train.11.sm_75.cubin
+ELF file   12: sow_train.12.sm_75.cubin
+[build] SASS arches present: ['sm_75']
+
+########## 2. VRAM budget the engine is asking for ##########
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b -- the engine sets V from it and drops vocab_size= from every model line
+[09:47:37] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin ctx_len=1024 micro_bsz=2 grad_ckpt=1
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+
+=== sow-math 2.2 — plan (host only: nothing below allocated a device buffer) ===
+model      : L=12  D=768  heads=12  head_size=64  V=221  ffn=3072  ctx=1024  chunk=16  bitnet=1  grad_ckpt=1
+           : world=1  micro_bsz=2  accum=1  ce_chunk=512  opt=adamw
+params     : 90760704  (~0.09 B)  matrices Muon takes: 84934656 (93.6%)
+peak/rank  : weight+grad+state     1.35   [4.00 + 4.00 + 8.00 B/param, weight in 1 shard(s)]
+             block live            0.53   (alpha=77.7 + L*gamma+resident=12) x u=0.0059 GiB
+             Weff (all 6 mats)     0.03   fp32, materialised per call by ternary_linear
+             CE 3 x [chunk,V]      0.00   chunk=512 V=221
+             s_ chunk states       0.01   T/chunk=64 x H x N x N
+             TOTAL                 1.92 GiB/rank
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [built]   world=2 data parallel + ZeRO-1        => 2 ranks over /dev/shm (no NCCL, no P2P),
+            half the Adam state per card (16 -> 12 B/param): -0.71 GB/rank measured on 2xT4.
+            Speed, measured against the FLOOR THAT MATCHES: one rank at the same per-rank
+            shape is 2.07 kt/s, two ranks are 3.84 => 1.85x, 93 % of ideal, and the price of
+            coordinating is 213,7 ms of a 3.176,9 ms step (runs/kaggle-overlap-t4.log, `w1`).
+            The older "2.09 vs 2.23" (runs/kaggle-dp1-t4x2.log) compared two different shapes.
+  [built]   opt=muon (Muon on the matrices)       => 8 B -> 4 B of state on the matrix part,
+            at 15 fp32 GEMMs per matrix per step. Newton-Schulz once per matrix, on the rank
+            that owns it; measured in README.md.
+  [built]   opt=adafactor (P3 item 3)             => the matrices' 4 B/param buffer becomes
+            (rows+cols) fp32 = 0,0031 B/param over the whole parameter vector, so ~25,4 GiB/rank
+            less state at 13B and no extra rung needed under the ladder's `s` term. It replaces
+            AdamW on the non-matrices too, not only Muon: one optimizer for every leaf is what
+            the published number prices, and scripts/memmodel.py's adafactor_bytes() is the same
+            arithmetic. What it gives up is the orthogonalisation — adafactor.h records why
+            that is the right trade at 191 M tokens and why 2.0's blend could not be ported.
+  [built]   resume carries the data position      => Dataset::advance() walks the sampler
+            step0*accum windows forward, so two sessions in a row eat two disjoint halves
+            of the corpus instead of replaying the first one's windows.
+  [built]   corpus ids checked against V          => Dataset::open() reads the first 1 M
+            tokens plus 128 probes spread over the rest, and refuses the file when an
+            id >= vocab_size. The probe count is capped on purpose: each probe past the
+            head is a random 4 KB page, ~275 ms cold on the Kaggle mount, and a fixed
+            stride would bill ~140 of them to this corpus. Under data_warm=1 the pages
+            are already resident, so the check costs what a prefault pass costs: nothing
+            extra. The embedding reads AND scatter-writes by id, so an out-of-range id
+            tramples whichever tensor lives past the table: a huge gradient on an
+            unrelated parameter and a session that does not reproduce itself, with
+            nothing printed anywhere.
+            The map is ported: vocab_map=<2.1 .npz>|auto renumbers the ids in the sampler
+            itself, so a `compact` corpus (65536 -> 221) trains at V=221 — 90.760.704 params,
+            the number 2.1's RUNS.md cites — instead of needing a vocab above 41693. The reader
+            is in-tree (ZIP + DEFLATE + .npy, no zlib: Kaggle's image has no `-lz` symlink),
+            and every checkpoint writes <ckpt>.vmap with the map's mode, sha1 and counts, so a
+            resume onto a different map exits 2 instead of quietly retraining a shuffled table.
+  [built]   overlap=1 bucketed exchange            => staging copies on a second stream, a
+            ring of `ring` positions per rank and publish/consume counters in place of the
+            window barriers. reduce_grads() returns once the last window is ENQUEUED,
+            so a block's gradients ship while backward walks the block under it (needs
+            grad_ckpt=1 for the release points; win_mb= sizes a window).
+            Measured at L4/D256/V4096 accum=2 on ONE shared card (the worst case, because a
+            copy competes with the compute it is meant to hide): exchange+norm host time
+            45,4 -> 29,3 ms and the step 77,1 -> 67,2 ms, 11 windows x 1 MB each. Losses
+            identical to overlap=0 and to the pre-pipeline binary.
+            Measured on 2xT4 (runs/kaggle-overlap-t4.log, 6144 tok/rank-step, 40 steps/arm):
+            +1,9 % kt/s (3,77 -> 3,84). The schedule changed, the budget did not — STAGE_ELEMS
+            is 32 MB split across ranks AND ring slots, so a deeper ring only shrinks the
+            window: early fraction ~= ring/(ring*23) = 1/23 for every ring.
+            Both arms have now run on two REAL cards (runs/kaggle-dpres-t4.log, 191 M params,
+            corpus attached, 40 steps/arm, kt/s at step 40): overlap=0 4,01 | ring=2 4,07
+            (+1,5 %) | ring=8 4,18 (+4,2 %) | ring=23 win_mb=16 4,15 (+3,5 %). The budget arm
+            behaves exactly as the dev box said it would — 23 of 23 windows leave early on
+            BOTH ranks and rank 0's counter wait falls 345,6 -> 128,3 ms/step — and that is
+            worth nothing more end-to-end than the free ring=8, because the wait it takes off
+            rank 0 is the wait rank 1 is now holding (368,3 ms). A step is coupled: overlap
+            changes WHO waits, not the total. Defaults moved to overlap=auto (on under
+            world>1 + grad_ckpt=1) and ring=8, the arm that paid without buying pinned bytes.
+  [missing] gather-side overlap                    => the other half of the bytes cannot be
+            hidden this way: the weights it carries are the ones the NEXT step's forward
+            reads, so there is no compute left to ride along with. Only fewer waits (bigger
+            windows, or a rank that steps while the other still copies) can shorten it.
+  [built]   data_warm=1|2 corpus pre-read            => the biggest line in that table was
+            not the exchange but `data`: 255-790 ms/step with host==gpu, the card idle
+            while the host takes page faults on the dataset mount. warm=1 touches every
+            page once sequentially, warm=2 keeps the corpus in RAM. Measured on 2xT4
+            (runs/kaggle-datawarm-t4.log): the mount reads 277 MB at 1,9 MB/s = 139 s of
+            prefault, and it buys back 1,45 s/step -> 2,99 to 4,2 kt/s at accum=3.
+  [built]   pin_h2d=1 pinned H2D staging             => ids and CE targets used to cross by
+            a blocking cudaMemcpy from pageable memory — a rendezvous, not a copy: the call
+            returns once the DMA has run, and the DMA waits for everything queued ahead of
+            it. On the 3060 at the deployed shape that put the tail of micro-batch a-1's
+            backward inside `data`: 197.8 -> 0.6 ms host per step, and the step did NOT
+            shorten (1556.6 -> 1565.2 ms) because the wait only moved to the next blocking
+            sync, the loss readback (`fwd` host 386 -> 586 against `fwd` gpu 386 -> 388).
+            A saturated card has nothing to win — and the T4 pair is saturated too: leg 5f
+            ran both paths in one session on the same two cards (runs/kaggle-h2dpin-t4.log),
+            `data` 320,7/0,2 -> 0,4/0,1 host/gpu while `fwd` host 634,9 -> 955,2 against
+            `fwd` gpu 634,8 -> 634,0; the step went 2850,7 -> 2869,8 ms (+0,7 %), 4,33 ->
+            4,20 kt/s. The 1075 ms of GPU per 2668 ms step that made the other reading look
+            true was the OLD gpu column: one event pair per phase, so at accum=3 only the
+            last micro-batch window survived. With a pair per bracketing, both logs' gpu
+            columns sum to 100 % of the step. pin_h2d relabels columns, it does not cut time.
+  [built]   opt=muon at world=2                    => no matrix is ever split: the cut moves
+            to the nearest element outside every one of them. That is a CORRECTNESS rule,
+            not a balance rule — at this shape the whole midpoint falls outside every matrix
+            (emb+head are the tail of the checkpoint order and Muon does not take them), so
+            the plain cut leaves rank 0 ALL the Newton-Schulz: 72 of 72, apply 577.5 ms GPU
+            vs 10.8 ms on rank 1 (2xT4 at this shape; 312/17 ms on the 3060). zero_cut=ns
+            moves the cut to the matrix boundary that balances that ARITHMETIC (~min^2*max)
+            instead of the bytes: it splits apply 280.3/274.8 and buys +8.7 % kt/s. The price
+            is bytes -- one rank then pushes the LARGER half each phase (556 vs 364 MB) --
+            and that price did not land as time: reduce+gather host over both ranks FELL
+            23 %, because at ring=1 those two columns measure WAITING, not copying.
+            runs/kaggle-muon-dp-t4.log has the five arms on one card pair.
+            The LONG run says the cut is not only fast: 8800 steps at world=2 zero_cut=ns =
+            108.1M tokens in 7.96 h on 2xT4 scores 116/500 --bitnet, 116/118 inside the +-
+            999 band, where 2.1 needed 145.5M tokens for 118/500 and this engine's own AdamW
+            run had 12/500 at 54.1M. Two variables moved together (opt AND global batch), so
+            that is a different recipe, not an A/B — and its cosine was cut at 75 % of its
+            travel because exit_tokens still says 144953856: the LR tail was hot at 1.42e-04.
+            That silence is what the [lr] line at startup now refuses to repeat, and the
+            harness derives the horizon from train_steps (scripts/kaggle_push.py).
+            runs/kaggle-muon-qual-t4.log.
+  [built]   int8 ternary master (P3 item 1)       => 4 B -> 1 B/param on the six backbone
+            matrices per block (+ one fp32 row scale per row = 9*L*C floats), with the ternary
+            projection still at forward time. Quantised/streamed GRADIENTS are 2b-ii.
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 8. what a 16 GB card runs, and the 13 B ladder (groups: fit16,plan13; peak gate 14.56 GiB/rank) ##########
+[09:47:41] $ ./build/sow_train plan=1 peak=14.56 n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=muondata=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin 
+[09:47:41] $ ulimit -c 0; ./build/sow_train n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=muon data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin data_warm=1 out_dir=/kaggle/working/sow22/sc_c2560_fp32_muon bench=1 bench_warm=3 steps=12 save_every=0 log_every=12
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=12 D=2560 V=221 ... 982799360 params (982.80 M)
+[opt] Muon: 72 matrices = 943718400 params (96%), this rank runs 72 of them for 943718400 params | lr = schedule x 30 (1.80e-02 at lr_init) | momentum 0.85->0.95 over 500 steps | ns_steps=5 nesterov=1 | wd=0
+[data] warm=1 over 277.5 MB in 2.20 s (126.0 MB/s) — every page touched once, sequentially
+[train] bsz=1 ctx=1024 accum=4 steps=15  tok/step=4096
+[bench] 3 warm + 12 timed  362.822 s  0.14 kt/s  30235.2 ms/step  loss~2.850  vram 13.20 GB  gnorm 112.641  graph 11.13 GB (peak 12.37)  buf 13376 hit 13376
+[ckpt] saved /kaggle/working/sow22/sc_c2560_fp32_muon/sow-final.pt + /kaggle/working/sow22/sc_c2560_fp32_muon/sow-final.pt.vmap + /kaggle/working/sow22/sc_c2560_fp32_muon/sow-final.pt.dsam
+### fit16/c2560_fp32_muon L12/D2560 ctx=1024 opt=muon: plan ? GiB/rank -> rc=2 (no verdict line) | measured 0.14 kt/s, peak 12.37
+[09:55:33] $ rm -rf /kaggle/working/sow22/sc_c2560_fp32_muon
+[09:55:33] $ ./build/sow_train plan=1 peak=14.56 n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=muon muon_ns_steps=0data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin 
+[09:55:34] $ ulimit -c 0; ./build/sow_train n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=muon muon_ns_steps=0 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin data_warm=1 out_dir=/kaggle/working/sow22/sc_c2560_fp32_ns0 bench=1 bench_warm=3 steps=12 save_every=0 log_every=12
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=12 D=2560 V=221 ... 982799360 params (982.80 M)
+[opt] Muon: 72 matrices = 943718400 params (96%), this rank runs 72 of them for 943718400 params | lr = schedule x 30 (1.80e-02 at lr_init) | momentum 0.85->0.95 over 500 steps | ns_steps=0 nesterov=1 | wd=0
+[data] warm=1 over 277.5 MB in 0.02 s (14452.3 MB/s) — every page touched once, sequentially
+[train] bsz=1 ctx=1024 accum=4 steps=15  tok/step=4096
+[bench] 3 warm + 12 timed  120.114 s  0.41 kt/s  10009.5 ms/step  loss~2.911  vram 13.20 GB  gnorm 185.550  graph 11.13 GB (peak 12.37)  buf 13376 hit 13376
+[ckpt] saved /kaggle/working/sow22/sc_c2560_fp32_ns0/sow-final.pt + /kaggle/working/sow22/sc_c2560_fp32_ns0/sow-final.pt.vmap + /kaggle/working/sow22/sc_c2560_fp32_ns0/sow-final.pt.dsam
+### fit16/c2560_fp32_ns0 L12/D2560 ctx=1024 opt=muon muon_ns_steps=0: plan ? GiB/rank -> rc=2 (no verdict line) | measured 0.41 kt/s, peak 12.37
+[09:58:29] $ rm -rf /kaggle/working/sow22/sc_c2560_fp32_ns0
+[09:58:29] $ ./build/sow_train plan=1 peak=14.56 n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=adafactordata=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin 
+[09:58:29] $ ulimit -c 0; ./build/sow_train n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=adafactor data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin data_warm=1 out_dir=/kaggle/working/sow22/sc_c2560_fp32_adaf bench=1 bench_warm=3 steps=12 save_every=0 log_every=12
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=12 D=2560 V=221 ... 982799360 params (982.80 M)
+[opt] Adafactor: 402/402 items stepped here, 146 factored at rows+cols => 28989160 B of state/rank (0.0295 B/param) | beta2=0.8 rho>=0,98 eps1=1e-30 eps2=0.001 clip=1 | lr = schedule, cùng nhóm lr/wd với AdamW
+[data] warm=1 over 277.5 MB in 0.02 s (14627.8 MB/s) — every page touched once, sequentially
+[train] bsz=1 ctx=1024 accum=4 steps=15  tok/step=4096
+[bench] 3 warm + 12 timed  115.586 s  0.43 kt/s  9632.2 ms/step  loss~3.350  vram 9.04 GB  gnorm 358.261  graph 7.35 GB (peak 8.59)  buf 13376 hit 13376
+[ckpt] saved /kaggle/working/sow22/sc_c2560_fp32_adaf/sow-final.pt + /kaggle/working/sow22/sc_c2560_fp32_adaf/sow-final.pt.vmap + /kaggle/working/sow22/sc_c2560_fp32_adaf/sow-final.pt.dsam
+### fit16/c2560_fp32_adaf L12/D2560 ctx=1024 opt=adafactor: plan ? GiB/rank -> rc=2 (no verdict line) | measured 0.43 kt/s, peak 8.59
+[10:01:20] $ rm -rf /kaggle/working/sow22/sc_c2560_fp32_adaf
+[10:01:21] $ ./build/sow_train plan=1 peak=14.56 n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 int8_master=1 opt=adafactordata=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin 
+[10:01:21] $ ulimit -c 0; ./build/sow_train n_layer=12 n_embd=2560 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 int8_master=1 opt=adafactor data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin data_warm=1 out_dir=/kaggle/working/sow22/sc_c2560_int8_adaf bench=1 bench_warm=3 steps=12 save_every=0 log_every=12
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=12 D=2560 V=221 ... 982799360 params (982.80 M)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 943718400 params, weights 3.52 -> 0.88 GiB/rank (-2.64)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[opt] Adafactor: 402/402 items stepped here, 146 factored at rows+cols => 28989160 B of state/rank (0.0295 B/param) | beta2=0.8 rho>=0,98 eps1=1e-30 eps2=0.001 clip=1 | lr = schedule, cùng nhóm lr/wd với AdamW
+[data] warm=1 over 277.5 MB in 0.02 s (14411.1 MB/s) — every page touched once, sequentially
+[train] bsz=1 ctx=1024 accum=4 steps=15  tok/step=4096
+[bench] 3 warm + 12 timed  119.361 s  0.41 kt/s  9946.8 ms/step  loss~3.350  vram 6.30 GB  gnorm 358.308  graph 4.71 GB (peak 5.96)  buf 13376 hit 13376
+[ckpt] saved /kaggle/working/sow22/sc_c2560_int8_adaf/sow-final.pt + /kaggle/working/sow22/sc_c2560_int8_adaf/sow-final.pt.vmap + /kaggle/working/sow22/sc_c2560_int8_adaf/sow-final.pt.dsam
+### fit16/c2560_int8_adaf L12/D2560 ctx=1024 int8_master=1 opt=adafactor: plan ? GiB/rank -> rc=2 (no verdict line) | measured 0.41 kt/s, peak 5.96
+[10:04:14] $ rm -rf /kaggle/working/sow22/sc_c2560_int8_adaf
+[10:04:14] $ ./build/sow_train plan=1 peak=14.56 n_layer=12 n_embd=3072 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 int8_master=1 opt=adafactordata=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin 
+[10:04:14] $ ulimit -c 0; ./build/sow_train n_layer=12 n_embd=3072 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 int8_master=1 opt=adafactor data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin data_warm=1 out_dir=/kaggle/working/sow22/sc_c3072_int8_adaf bench=1 bench_warm=3 steps=12 save_every=0 log_every=12
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=12 D=3072 V=221 ... 1408210944 params (1408.21 M)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 1358954496 params, weights 5.06 -> 1.27 GiB/rank (-3.80)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[opt] Adafactor: 402/402 items stepped here, 146 factored at rows+cols => 34779880 B of state/rank (0.0247 B/param) | beta2=0.8 rho>=0,98 eps1=1e-30 eps2=0.001 clip=1 | lr = schedule, cùng nhóm lr/wd với AdamW
+[data] warm=1 over 277.5 MB in 0.02 s (14385.8 MB/s) — every page touched once, sequentially
+[train] bsz=1 ctx=1024 accum=4 steps=15  tok/step=4096
+[bench] 3 warm + 12 timed  175.850 s  0.28 kt/s  14654.2 ms/step  loss~3.347  vram 8.72 GB  gnorm 491.395  graph 6.73 GB (peak 8.31)  buf 13376 hit 13376
+[ckpt] saved /kaggle/working/sow22/sc_c3072_int8_adaf/sow-final.pt + /kaggle/working/sow22/sc_c3072_int8_adaf/sow-final.pt.vmap + /kaggle/working/sow22/sc_c3072_int8_adaf/sow-final.pt.dsam
+### fit16/c3072_int8_adaf L12/D3072 ctx=1024 int8_master=1 opt=adafactor: plan ? GiB/rank -> rc=2 (no verdict line) | measured 0.28 kt/s, peak 8.31
+[10:08:30] $ rm -rf /kaggle/working/sow22/sc_c3072_int8_adaf
+[10:08:30] $ ./build/sow_train plan=1 peak=14.56 n_layer=36 n_embd=1536 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=muondata=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin 
+[10:08:30] $ ulimit -c 0; ./build/sow_train n_layer=36 n_embd=1536 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 opt=muon data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin data_warm=1 out_dir=/kaggle/working/sow22/sc_l36c1536_fp32_muon bench=1 bench_warm=3 steps=12 save_every=0 log_every=12
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=36 D=1536 V=221 ... 1070496768 params (1070.50 M)
+[opt] Muon: 216 matrices = 1019215872 params (95%), this rank runs 216 of them for 1019215872 params | lr = schedule x 30 (1.80e-02 at lr_init) | momentum 0.85->0.95 over 500 steps | ns_steps=5 nesterov=1 | wd=0
+[data] warm=1 over 277.5 MB in 0.02 s (14508.8 MB/s) — every page touched once, sequentially
+[train] bsz=1 ctx=1024 accum=4 steps=15  tok/step=4096
+[bench] 3 warm + 12 timed  314.969 s  0.16 kt/s  26247.4 ms/step  loss~2.810  vram 13.34 GB  gnorm 77.705  graph 12.15 GB (peak 12.95)  buf 40064 hit 40064
+[ckpt] saved /kaggle/working/sow22/sc_l36c1536_fp32_muon/sow-final.pt + /kaggle/working/sow22/sc_l36c1536_fp32_muon/sow-final.pt.vmap + /kaggle/working/sow22/sc_l36c1536_fp32_muon/sow-final.pt.dsam
+### fit16/l36c1536_fp32_muon L36/D1536 ctx=1024 opt=muon: plan ? GiB/rank -> rc=2 (no verdict line) | measured 0.16 kt/s, peak 12.95
+[10:15:26] $ rm -rf /kaggle/working/sow22/sc_l36c1536_fp32_muon
+[10:15:26] $ ./build/sow_train plan=1 peak=14.56 n_layer=48 n_embd=2048 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 int8_master=1 opt=adafactordata=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin 
+[10:15:26] $ ulimit -c 0; ./build/sow_train n_layer=48 n_embd=2048 vocab_map=/kaggle/working/sow22/data_pkg/vocab_map.npz chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=1 accum=4 grad_ckpt=1 int8_master=1 opt=adafactor data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin data_warm=1 out_dir=/kaggle/working/sow22/sc_l48c2048_int8_adaf bench=1 bench_warm=3 steps=12 save_every=0 log_every=12
+[vocab] map /kaggle/working/sow22/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=48 D=2048 V=221 ... 2525655040 params (2525.66 M)
+[int8] 288 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 2415919104 params, weights 9.00 -> 2.25 GiB/rank (-6.75)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[opt] Adafactor: 1590/1590 items stepped here, 578 factored at rows+cols => 67475176 B of state/rank (0.0267 B/param) | beta2=0.8 rho>=0,98 eps1=1e-30 eps2=0.001 clip=1 | lr = schedule, cùng nhóm lr/wd với AdamW
+[data] warm=1 over 277.5 MB in 0.02 s (14747.7 MB/s) — every page touched once, sequentially
+[train] bsz=1 ctx=1024 accum=4 steps=15  tok/step=4096
+[bench] 3 warm + 12 timed  324.008 s  0.15 kt/s  27000.7 ms/step  loss~3.311  vram 13.61 GB  gnorm 445.449  graph 12.13 GB (peak 13.35)  buf 53408 hit 53408
+[ckpt] saved /kaggle/working/sow22/sc_l48c2048_int8_adaf/sow-final.pt + /kaggle/working/sow22/sc_l48c2048_int8_adaf/sow-final.pt.vmap + /kaggle/working/sow22/sc_l48c2048_int8_adaf/sow-final.pt.dsam
+### fit16/l48c2048_int8_adaf L48/D2048 ctx=1024 int8_master=1 opt=adafactor: plan ? GiB/rank -> rc=2 (no verdict line) | measured 0.15 kt/s, peak 13.35
+[10:23:12] $ rm -rf /kaggle/working/sow22/sc_l48c2048_int8_adaf
+
+===== 8 recap: the model, its verdict, and what the card said =====
+   fit16/c2560_fp32_muon              plan      ? GiB/rank |   0.14 kt/s | rc=2 (no verdict line)                       | 12.37
+   fit16/c2560_fp32_ns0               plan      ? GiB/rank |   0.41 kt/s | rc=2 (no verdict line)                       | 12.37
+   fit16/c2560_fp32_adaf              plan      ? GiB/rank |   0.43 kt/s | rc=2 (no verdict line)                       | 8.59
+   fit16/c2560_int8_adaf              plan      ? GiB/rank |   0.41 kt/s | rc=2 (no verdict line)                       | 5.96
+   fit16/c3072_int8_adaf              plan      ? GiB/rank |   0.28 kt/s | rc=2 (no verdict line)                       | 8.31
+   fit16/l36c1536_fp32_muon           plan      ? GiB/rank |   0.16 kt/s | rc=2 (no verdict line)                       | 12.95
+   fit16/l48c2048_int8_adaf           plan      ? GiB/rank |   0.15 kt/s | rc=2 (no verdict line)                       | 13.35
+
+----- 8b. L48/D4736 = 13 B at every rung of PLAN.md 12.1 (host only) -----
+[10:23:13] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 opt=muon
+      peak/rank  : weight+grad+state   149.90   [4.00 + 4.00 + 4.11 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL               164.57 GiB/rank
+      => DOES NOT FIT: 164.57 GiB > peak 14.56 GiB/rank (x11.3 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=82 D=960 = 0.96 B params
+[10:23:13] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 opt=muon
+      peak/rank  : weight+grad+state   124.46   [4.00 + 4.00 + 2.06 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL               139.13 GiB/rank
+      => DOES NOT FIT: 139.13 GiB > peak 14.56 GiB/rank (x9.6 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=84 D=1024 = 1.13 B params
+   S0  fp32+Muon (ship)           w=1: 164.57 GiB/rank  DOES NOT FIT: 164.57 GiB > peak 14.56 GiB/rank (x11.3 over | w=2: 139.13 GiB/rank  DOES NOT FIT: 139.13 GiB > peak 14.56 GiB/rank (x9.6 over)
+[10:23:14] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 opt=adafactor
+      peak/rank  : weight+grad+state    99.05   [4.00 + 4.00 + 0.00 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL               113.72 GiB/rank
+      => DOES NOT FIT: 113.72 GiB > peak 14.56 GiB/rank (x7.8 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=80 D=1152 = 1.35 B params
+[10:23:14] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 opt=adafactor
+      peak/rank  : weight+grad+state    99.03   [4.00 + 4.00 + 0.00 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL               113.70 GiB/rank
+      => DOES NOT FIT: 113.70 GiB > peak 14.56 GiB/rank (x7.8 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=116 D=960 = 1.36 B params
+   S0' fp32+Adafactor (ship)      w=1: 113.72 GiB/rank  DOES NOT FIT: 113.72 GiB > peak 14.56 GiB/rank (x7.8 over) | w=2: 113.70 GiB/rank  DOES NOT FIT: 113.70 GiB > peak 14.56 GiB/rank (x7.8 over)
+[10:23:15] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 int8_master=1 opt=adafactor
+      peak/rank  : weight+grad+state    62.97   [4.00 + 4.00 + 0.00 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL                77.63 GiB/rank
+      => DOES NOT FIT: 77.63 GiB > peak 14.56 GiB/rank (x5.3 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=84 D=1344 = 1.92 B params
+[10:23:16] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 int8_master=1 opt=adafactor
+      peak/rank  : weight+grad+state    62.95   [4.00 + 4.00 + 0.00 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL                77.62 GiB/rank
+      => DOES NOT FIT: 77.62 GiB > peak 14.56 GiB/rank (x5.3 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=60 D=1600 = 1.93 B params
+   P3  int8+Adafactor (ship)      w=1:  77.63 GiB/rank  DOES NOT FIT: 77.63 GiB > peak 14.56 GiB/rank (x5.3 over). | w=2:  77.62 GiB/rank  DOES NOT FIT: 77.62 GiB > peak 14.56 GiB/rank (x5.3 over).
+[10:23:17] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 int8_master=1 opt=muon
+      peak/rank  : weight+grad+state   113.81   [4.00 + 4.00 + 4.11 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL               128.48 GiB/rank
+      => DOES NOT FIT: 128.48 GiB > peak 14.56 GiB/rank (x8.8 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=64 D=1216 = 1.20 B params
+[10:23:17] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 int8_master=1 opt=muon
+      peak/rank  : weight+grad+state    88.37   [4.00 + 4.00 + 2.06 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL               103.04 GiB/rank
+      => DOES NOT FIT: 103.04 GiB > peak 14.56 GiB/rank (x7.1 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=88 D=1152 = 1.49 B params
+   P3i int8+Muon (ship)           w=1: 128.48 GiB/rank  DOES NOT FIT: 128.48 GiB > peak 14.56 GiB/rank (x8.8 over) | w=2: 103.04 GiB/rank  DOES NOT FIT: 103.04 GiB > peak 14.56 GiB/rank (x7.1 over)
+[10:23:18] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1
+      peak/rank  : weight+grad+state    12.42   [1.00 + 0.00 + 0.00 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL                27.09 GiB/rank
+      => DOES NOT FIT: 27.09 GiB > peak 14.56 GiB/rank (x1.9 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=104 D=2112 = 5.81 B params
+[10:23:19] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1
+      peak/rank  : weight+grad+state    12.40   [1.00 + 0.00 + 0.00 B/param, weight in 1 shard(s)]
+      block live           13.63   (alpha=77.7 + L*gamma+resident=48) x u=0.1084 GiB
+      TOTAL                27.07 GiB/rank
+      => DOES NOT FIT: 27.07 GiB > peak 14.56 GiB/rank (x1.9 over). Nothing allocated.
+      largest shape that fits at ctx 512: L=88 D=2304 = 5.86 B params
+   S3  +grad stream (2b-ii)       w=1:  27.09 GiB/rank  DOES NOT FIT: 27.09 GiB > peak 14.56 GiB/rank (x1.9 over). | w=2:  27.07 GiB/rank  DOES NOT FIT: 27.07 GiB > peak 14.56 GiB/rank (x1.9 over).
+[10:23:19] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1 alpha=30 gamma=0 weight_shards=2
+      peak/rank  : weight+grad+state     6.21   [1.00 + 0.00 + 0.00 B/param, weight in 2 shard(s)]
+      block live            3.25   (alpha=30 + L*gamma+resident=0) x u=0.1084 GiB
+      TOTAL                10.50 GiB/rank
+      => fits: 10.50 of 14.56 GiB/rank, margin 4.06 GiB (28%).
+      largest shape that fits at ctx 512: L=124 D=3904 = 23.40 B params
+[10:23:20] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1 alpha=30 gamma=0 weight_shards=2
+      peak/rank  : weight+grad+state     6.20   [1.00 + 0.00 + 0.00 B/param, weight in 2 shard(s)]
+      block live            3.25   (alpha=30 + L*gamma+resident=0) x u=0.1084 GiB
+      TOTAL                10.49 GiB/rank
+      => fits: 10.49 of 14.56 GiB/rank, margin 4.07 GiB (28%).
+      largest shape that fits at ctx 512: L=124 D=3904 = 23.40 B params
+   S4  +weight-shard x2 (P4)      w=1:  10.50 GiB/rank  fits: 10.50 of 14.56 GiB/rank, margin 4.06 GiB (28%). | w=2:  10.49 GiB/rank  fits: 10.49 of 14.56 GiB/rank, margin 4.07 GiB (28%).
+[10:23:21] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1 alpha=20 gamma=0 weight_shards=2
+      peak/rank  : weight+grad+state     6.21   [1.00 + 0.00 + 0.00 B/param, weight in 2 shard(s)]
+      block live            2.17   (alpha=20 + L*gamma+resident=0) x u=0.1084 GiB
+      TOTAL                 9.42 GiB/rank
+      => fits: 9.42 of 14.56 GiB/rank, margin 5.14 GiB (35%).
+      largest shape that fits at ctx 512: L=128 D=3968 = 24.94 B params
+[10:23:21] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1 alpha=20 gamma=0 weight_shards=2
+      peak/rank  : weight+grad+state     6.20   [1.00 + 0.00 + 0.00 B/param, weight in 2 shard(s)]
+      block live            2.17   (alpha=20 + L*gamma+resident=0) x u=0.1084 GiB
+      TOTAL                 9.41 GiB/rank
+      => fits: 9.41 of 14.56 GiB/rank, margin 5.15 GiB (35%).
+      largest shape that fits at ctx 512: L=126 D=4032 = 25.34 B params
+   S4b S4 alpha=20                w=1:   9.42 GiB/rank  fits: 9.42 of 14.56 GiB/rank, margin 5.14 GiB (35%). | w=2:   9.41 GiB/rank  fits: 9.41 of 14.56 GiB/rank, margin 5.15 GiB (35%).
+[10:23:22] $ ./build/sow_train plan=1 peak=14.56 world=1 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1 alpha=30 gamma=0.5 weight_shards=2
+      peak/rank  : weight+grad+state     6.21   [1.00 + 0.00 + 0.00 B/param, weight in 2 shard(s)]
+      block live            5.85   (alpha=30 + L*gamma+resident=24) x u=0.1084 GiB
+      TOTAL                13.11 GiB/rank
+      => fits: 13.11 of 14.56 GiB/rank, margin 1.45 GiB (10%).
+      largest shape that fits at ctx 512: L=98 D=3584 = 15.61 B params
+[10:23:23] $ ./build/sow_train plan=1 peak=14.56 world=2 n_layer=48 n_embd=4736 vocab_size=221 g_bytes=0 adafactor=1 w_bytes=1 alpha=30 gamma=0.5 weight_shards=2
+      peak/rank  : weight+grad+state     6.20   [1.00 + 0.00 + 0.00 B/param, weight in 2 shard(s)]
+      block live            5.85   (alpha=30 + L*gamma+resident=24) x u=0.1084 GiB
+      TOTAL                13.10 GiB/rank
+      => fits: 13.10 of 14.56 GiB/rank, margin 1.46 GiB (10%).
+      largest shape that fits at ctx 512: L=92 D=3712 = 15.72 B params
+   S4c S4 boundary fp16 trên card w=1:  13.11 GiB/rank  fits: 13.11 of 14.56 GiB/rank, margin 1.45 GiB (10%). | w=2:  13.10 GiB/rank  fits: 13.10 of 14.56 GiB/rank, margin 1.46 GiB (10%).
+[10:23:24] $ rm -rf /kaggle/working/sow22/sc_*
+
+########## 7. summary (measured on Tesla T4) ##########
+[done] 2181 s on the card
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 981864 bytes to __results__.html

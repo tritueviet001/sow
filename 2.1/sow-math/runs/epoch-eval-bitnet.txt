@@ -1,0 +1,27 @@
+[load] kernel_out_epoch/sow-math-fp32-final.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] ternarized 72 backbone matrices + int8 activations | blocks.0.att.key: -1=33.5% 0=32.9% +1=33.5%
+  50/500  exact=14/50 (28.0%)  22s
+  100/500  exact=27/100 (27.0%)  43s
+  150/500  exact=41/150 (27.3%)  64s
+  200/500  exact=50/200 (25.0%)  85s
+  250/500  exact=63/250 (25.2%)  107s
+  300/500  exact=75/300 (25.0%)  129s
+  350/500  exact=84/350 (24.0%)  151s
+  400/500  exact=93/400 (23.2%)  174s
+  450/500  exact=105/450 (23.3%)  197s
+  500/500  exact=117/500 (23.4%)  218s
+
+=== exact-match 117/500 = 23.40% | 1713 gen tok in 218s (7.8 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 117/118 = 99.15%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred='- -288'
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred='136'
+  ✗ '1636 - 603 = ?'  ref='1033'  pred='-629'
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred='-220'
+  ✗ '908 - -1727 = ?'  ref='2635'  pred='941'
+  ✗ '1494 + 9 = ?'  ref='1503'  pred='-65'
+  ✗ '356 - -1649 = ?'  ref='2005'  pred='395'
+  ✗ '1865 - 1294 = ?'  ref='571'  pred='-10'
+  ✗ '1894 - -1720 = ?'  ref='3614'  pred=''
+  ✗ '1916 - -1015 = ?'  ref='2931'  pred='22'
+[saved] runs/epoch-eval-bitnet.json

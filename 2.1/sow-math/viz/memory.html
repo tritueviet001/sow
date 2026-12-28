@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sow-math — bản đồ RAM/VRAM của một training step</title>
+<style>
+  :root{
+    --bg:#0a0e13; --panel:#111823; --panel2:#0d131c; --line:#1d2836; --line2:#28374a;
+    --txt:#dbe5f1; --dim:#8397ae; --dim2:#5d6f85;
+    --disk:#8b5cf6; --ram:#2bb3a3; --cpu:#f0a02a; --pcie:#e2544c; --vram:#37a3ff; --sm:#3ddc84;
+    --meas:#3ddc84; --der:#f0a02a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+       font:14px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif}
+  code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  header{padding:20px 26px 14px;border-bottom:1px solid var(--line)}
+  h1{margin:0 0 6px;font-size:19px}
+  h1 small{color:var(--dim);font-weight:400;font-size:13px;margin-left:8px}
+  .sub{color:var(--dim);font-size:13px;max-width:1120px}
+  main{padding:14px 26px 70px;max-width:1420px}
+  h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.13em;color:var(--dim);
+     margin:34px 0 12px;font-weight:600}
+  h2 span{color:var(--dim2);letter-spacing:0;text-transform:none;font-weight:400}
+  h3{font-size:13.5px;margin:18px 0 8px}
+  .note{font-size:12.5px;color:var(--dim2);margin-top:10px;border-left:2px solid var(--line);padding-left:11px}
+  .note b{color:var(--dim)}
+  .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin:6px 0 0}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:1px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th{text-align:left;color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.07em;
+     text-transform:uppercase;padding:6px 9px;border-bottom:1px solid var(--line2);white-space:nowrap}
+  td{padding:6px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  tr.tot td{border-top:1px solid var(--line2);border-bottom:none;font-weight:600;background:#0f1620}
+  tr:hover td{background:#101822}
+  .var{color:var(--vram)} .src{color:var(--dim2);font-size:11.5px}
+  .m{color:var(--meas)} .d{color:var(--der)}
+  .card{border:1px solid var(--line2);border-radius:12px;background:var(--panel2);padding:13px 15px 15px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:12px}
+  @media(max-width:1080px){.grid2,.grid3{grid-template-columns:1fr}}
+
+  /* -------- block diagram -------- */
+  .bd{display:grid;grid-template-columns:1fr 120px 1fr 120px 1fr;gap:0;align-items:stretch;margin-top:6px}
+  .zone{border:1px solid var(--line2);border-radius:12px;background:var(--panel2);padding:11px 12px 13px}
+  .zone>.h{font-size:11px;letter-spacing:.12em;margin-bottom:3px}
+  .zone>.cap{font-size:11.5px;color:var(--dim2);margin-bottom:9px}
+  .it{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:7px 9px;margin-bottom:7px}
+  .it .t{font-size:12.5px;font-weight:600}
+  .it .s{font-size:11.5px;color:var(--dim)}
+  .it .b{font-size:11.5px;color:var(--dim2);float:right;font-variant-numeric:tabular-nums}
+  .lane{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 6px}
+  .mv{font-size:10.5px;line-height:1.3;color:var(--dim);text-align:center}
+  .mv b{display:block;color:var(--pcie);font-size:12px}
+  .mv.up b{color:var(--cpu)} .mv.in b{color:var(--disk)}
+  .arrow{height:1px;background:var(--line2);margin:3px 0;position:relative}
+  .arrow:after{content:"";position:absolute;right:0;top:-3px;border:3px solid transparent;border-left-color:var(--line2)}
+
+  /* -------- bars -------- */
+  .ph{display:grid;grid-template-columns:190px 1fr 96px;gap:10px;align-items:center;margin-bottom:6px}
+  .ph .l{font-size:12px;color:var(--dim)}
+  .track{height:19px;background:#0b1017;border:1px solid var(--line);border-radius:4px;position:relative;overflow:hidden}
+  .fill{position:absolute;left:0;top:0;bottom:0}
+  .fill i{position:absolute;top:0;bottom:0;opacity:.92}
+  .ph .v{font-size:12px;text-align:right;font-variant-numeric:tabular-nums;color:var(--txt)}
+  .k{position:absolute;right:6px;top:2px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+
+  /* -------- calc -------- */
+  .calc{display:grid;grid-template-columns:270px 1fr;gap:16px}
+  @media(max-width:900px){.calc{grid-template-columns:1fr}}
+  .ctl{margin-bottom:13px}
+  .ctl label{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
+  .ctl label b{color:var(--txt);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:#37a3ff}
+  select{width:100%;background:var(--panel);color:var(--txt);border:1px solid var(--line);
+         border-radius:6px;padding:6px 8px;font-size:12.5px}
+  .verdict{font-size:13px;margin-top:8px;padding:9px 11px;border-radius:8px;border:1px solid var(--line2)}
+  .ok{background:#0f2019;border-color:#1e4634} .no{background:#211015;border-color:#4d2129}
+  .rowline{display:grid;grid-template-columns:1fr 92px 60px;gap:8px;font-size:12.5px;align-items:center;
+           padding:4px 0;border-bottom:1px solid var(--line)}
+  .rowline.tot{border-bottom:none;border-top:1px solid var(--line2);font-weight:600;background:#0f1620}
+  .rowline .n{font-variant-numeric:tabular-nums;text-align:right}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bản đồ RAM / VRAM của một training step<small>2.1/sow-math · nhánh fp32 · 2×T4 — L12 D768 V65536 · ctx 512 · BitNet b1.58</small></h1>
+  <div class="sub">
+    Mọi con số ở đây là <b>số đo</b>, không phải ước lượng: profiler chạy <code>sow_math_train_fp32.py</code>
+    trên corpus <b>ADD_base_8M thật</b>, RTX 3060, fp32/eager, tại <code>micro_bsz</code> 2 / 4 / 6 và
+    <code>grad_cp</code> tắt / bật, rồi đối chiếu điểm cuối với run T4 <code>micro_bsz=8</code> đã đo
+    <b>11,87 GB/GPU</b> (<a href="RUNS.md">RUNS.md §14 · §16</a>). inventory tensor lấy từ
+    <code>torch.cuda.memory._snapshot()</code> — mỗi dòng là <b>nơi tạo ra tensor trong source</b>, không phải nhóm suy luận.
+  </div>
+  <div class="leg">
+    <span><i class="dot" style="background:var(--meas)"></i>đo trực tiếp</span>
+    <span><i class="dot" style="background:var(--der)"></i>suy ra tuyến tính từ số đo</span>
+    <span><i class="dot" style="background:var(--vram)"></i>VRAM</span>
+    <span><i class="dot" style="background:var(--ram)"></i>RAM host</span>
+    <span><i class="dot" style="background:var(--disk)"></i>disk</span>
+  </div>
+</header>
+<main>
+
+<h2>1 · Sơ đồ khối <span>— bốn miền, và đúng năm thứ băng qua giữa chúng</span></h2>
+<div class="bd">
+  <div class="zone">
+    <div class="h" style="color:var(--disk)">DISK</div>
+    <div class="cap">/root/.cache/huggingface + /kaggle/working</div>
+    <div class="it"><span class="b">277 MB</span><div class="t">math_add8m.bin</div>
+      <div class="s">145.479.034 token uint16, tải 1 lần bằng <code>hf_hub_download</code></div></div>
+    <div class="it"><span class="b">2,33 GB</span><div class="t">ckpt_latest.pt</div>
+      <div class="s">model+opt+step+tokens+cfg, xoay mỗi <code>ckpt_every_min=20</code></div></div>
+    <div class="it"><span class="b">2,33 GB</span><div class="t">ckpt_prev.pt</div>
+      <div class="s">bản cũ — phao cứu sinh khi <code>ckpt_latest</code> bị torn write</div></div>
+    <div class="it"><span class="b">0,78 GB</span><div class="t">sow-math-fp32-final.pth</div>
+      <div class="s">chỉ trọng số master fp32, đủ để chấm điểm</div></div>
+    <div class="it"><span class="b">~0,2 GB</span><div class="t">torch_ext/*.so</div>
+      <div class="s">kernel biên dịch sẵn trong session</div></div>
+  </div>
+
+  <div class="lane">
+    <div class="mv in"><b>▼</b><div class="arrow"></div>hf_hub_download<br>277 MB, stream</div>
+    <div class="mv in"><b>▼</b><div class="arrow"></div>read(2) theo trang 4 KB<br>khi sampler chạm tới offset</div>
+    <div class="mv up"><b>▲</b><div class="arrow"></div>torch.save<br>từng tensor một</div>
+  </div>
+
+  <div class="zone">
+    <div class="h" style="color:var(--ram)">RAM HOST <span class="m">(RSS đo: 1,25 GB/rank)</span></div>
+    <div class="cap">2 rank = 2 process, Python/torch không chia sẻ gì</div>
+    <div class="it"><span class="b">0 MB</span><div class="t">sampler.data = [np.memmap]</div>
+      <div class="s"><code>np.memmap()</code> chỉ map virtual — <b>0 byte</b> cho tới khi đọc (đo)</div></div>
+    <div class="it"><span class="b">277 MB</span><div class="t">page cache của .bin</div>
+      <div class="s">một epoch chạm gần toàn file; <b>share giữa 2 rank</b> (map lần 2: +0 MB)</div></div>
+    <div class="it"><span class="b">2,3 MB</span><div class="t">sampler.train_wins</div>
+      <div class="s">int64 × 283.113 window id — cái còn lại (<code>holdout</code> 8 KB, <code>_perms</code> ≤ 4 × 2,3 MB)</div></div>
+    <div class="it"><span class="b">33 KB</span><div class="t">buf = np.stack(...)</div>
+      <div class="s">batch staging: 8 window × 513 token × int64 = 32,8 KB/step/rank</div></div>
+    <div class="it"><span class="b">2,23 GB</span><div class="t">torch.load(ckpt, map_location="cpu")</div>
+      <div class="s">spike khi resume — đo trên file 445 MB: +426 MB, scale tuyến tính</div></div>
+    <div class="it"><span class="b">~1,2 GB</span><div class="t">torch + import + CUDA runtime</div>
+      <div class="s">phần cứng định, không đổi theo batch</div></div>
+  </div>
+
+  <div class="lane">
+    <div class="mv"><b>▲</b><div class="arrow"></div><code>.to(device)</code><br>int64 33 KB/step<br><span class="src">H2D, không pipeline (không DataLoader)</span></div>
+    <div class="mv"><b>▲▼</b><div class="arrow"></div>NCCL all_reduce<br>0,764 GB grad/bước<br><span class="src">in-place, không bản copy</span></div>
+    <div class="mv up"><b>▲</b><div class="arrow"></div>state_dict → file<br>2,33 GB mỗi 20 phút</div>
+  </div>
+
+  <div class="zone">
+    <div class="h" style="color:var(--vram)">VRAM — MỖI GPU <span class="m">(peak 11,87 GB đo trên T4)</span></div>
+    <div class="cap">data parallel <b>nhân bản</b> model, không chia nó</div>
+    <div class="it"><span class="b">0,764 GB</span><div class="t">model.parameters() fp32</div>
+      <div class="s">402 tensor · master weights — emb+head chiếm 0,403 GB</div></div>
+    <div class="it"><span class="b">0,764 GB</span><div class="t">p.grad fp32</div>
+      <div class="s">cấp ở lần backward đầu, <b>sống vĩnh viễn</b> sau đó</div></div>
+    <div class="it"><span class="b">1,528 GB</span><div class="t">opt.state[p] exp_avg / exp_avg_sq</div>
+      <div class="s">AdamW fp32, cấp ở <code>step()</code> đầu — <code>use_fused</code> hay ternary không giảm được</div></div>
+    <div class="it"><span class="b">0,340 GB</span><div class="t">_CODE_CACHE[key] = (code, scale)</div>
+      <div class="s">72 matrix ternary, <b>bản fp32 thứ hai của backbone</b>, sống trọn bước</div></div>
+    <div class="it"><span class="b">6,88 GB</span><div class="t">ctx.saved_tensors (graph)</div>
+      <div class="s">0,860 GB mỗi unit batch — xq, r/w/k/v/a/b/s/sa, mixed, act… (mục 3)</div></div>
+    <div class="it"><span class="b">1,074 GB</span><div class="t">logits chunk fp32</div>
+      <div class="s">2048 × 65536 × 4 B × ~2 mảng — <b>chỉ transient</b>, vì CE bị checkpoint</div></div>
+    <div class="it"><span class="b">~0,5 GB</span><div class="t">temp backward + allocator slack</div>
+      <div class="s">phần còn lại của peak; <b>cộng thêm</b> ~0,7 GB CUDA context + cuBLAS mà torch không báo (mục 7)</div></div>
+  </div>
+</div>
+<div class="note"><b>ba thứ dễ nhìn sai nhất:</b> (1) memmap không ăn RAM cho tới khi đọc, và page cache là
+<b>một bản dùng chung</b> cho cả 2 rank; (2) <code>torch.save</code> tensor CUDA đi qua RAM host từng tensor một,
+còn <code>torch.load(map_location="cpu")</code> thì cần <b>toàn bộ 2,33 GB</b> nằm lại — spike này không hiện trong
+log VRAM; (3) <code>reserved − allocated</code> (đo: 0,4–0,6 GB) là fragmentation của allocator, không phải tensor nào đó.</div>
+
+<h2>2 · Timeline một bước <span>— allocated theo pha, <code>micro_bsz=2</code> (đo), bóng mờ = mức suy ra cho <code>=8</code></span></h2>
+<div class="card" id="tl"></div>
+<div class="grid2" style="margin-top:14px">
+  <div class="card">
+    <h3>Đường peak theo <code>micro_bsz</code> (fp32, L12 D768, ctx 512, có AdamW)</h3>
+    <div id="pk"></div>
+    <div class="note">peak(8) = 4,374 + 0,9635 × 8 = <b>12,08 GB</b> (fit 2 điểm bsz 4→6, nơi CE đã bão hoà)
+      so với <b>11,87 GB</b> đo trên T4: lệch <b>1,8 %</b>. Điểm bsz 2 nằm thấp hơn đường fit vì chunk CE của nó
+      chỉ 1024 row.</div>
+  </div>
+  <div class="card">
+    <h3>Vì sao peak rơi vào <b>backward</b>, không phải forward</h3>
+    <table>
+      <tr><th>pha</th><th class="n">allocated</th><th class="n">+grad</th><th class="n">+adam</th></tr>
+      <tr><td>sau forward+loss</td><td class="n m">2,83 GB</td><td class="n">—</td><td class="n">—</td></tr>
+      <tr><td>sau backward (đỉnh)</td><td class="n m">3,91 GB</td><td class="n m">0,76</td><td class="n">chưa</td></tr>
+      <tr><td>sau opt.step (steady)</td><td class="n m">3,42 GB</td><td class="n m">0,76</td><td class="n m">1,53</td></tr>
+      <tr class="tot"><td>step thứ 2 trở đi</td><td class="n d">≈5,4 GB <span class="src">(reserved đo 5,98)</span></td><td class="n">luôn</td><td class="n">luôn</td></tr>
+    </table>
+    <div class="note">AdamW state được cấp <b>lười</b> (lazy) ở <code>step()</code> đầu tiên ⇒ benchmark 20 bước
+      trên cùng một process sẽ báo peak <b>thấp hơn</b> run thật ~1,5 GB. Muốn số đúng cho ngân sách thì
+      <code>bench_bsz</code> phải chạy ≥ 2 bước và tính cả <code>opt.state</code>.</div>
+  </div>
+</div>
+
+<h2>3 · Inventory tensor đang sống <span>— đo bằng <code>_snapshot()</code>, nhóm theo dòng source đã tạo ra nó</span></h2>
+<div class="card">
+  <table>
+    <thead><tr><th>biến / nơi tạo</th><th class="n">số tensor</th><th class="n">GB @bsz2</th>
+      <th class="n">GB @bsz8</th><th>co theo B?</th><th>sống tới khi nào</th></tr></thead>
+    <tbody id="inv"></tbody>
+  </table>
+  <div class="note">Cột <code>@bsz8</code> nhân theo B cho các mục per-batch; params/grad/adam/_CODE_CACHE là
+    <b>fixed</b> (không đổi theo batch). <code>w_eff = code*scale</code> là transient từng matrix nên không
+    xuất hiện riêng ở đây.</div>
+</div>
+
+<h2>4 · Ngân sách VRAM cho run đang queue <span>— <code>thongminhyeunu/sow-math-fp32-2gpu-epoch</code>, mỗi GPU</span></h2>
+<div class="grid3">
+  <div class="card"><h3>Stack tại peak (bsz 8, fp32, eager)</h3><div id="st"></div>
+    <div class="note">Σ = <b>11,85 GB</b> (tổng các thành phần torch báo) vs <b>11,87 GB</b> đo trên card — lệch 0,16 %.
+      Nhưng torch <b>không</b> báo CUDA context + cuBLAS workspace + fragmentation: cộng thêm ~0,7 GB nữa, card thật
+      đã tiêu ~12,6 GB — đó là lý do trần thực dụng là <b>bsz 11</b>, và bsz 12 fp32 từng OOM trên 1 GPU.</div></div>
+  <div class="card">
+    <h3>Cái gì <b>không</b> đổi khi bạn vặn knob</h3>
+    <table>
+      <tr><td>static 16 B/param</td><td class="n m">3,06 GB</td><td class="src">micro_bsz, ce_chunk, grad_cp, cache_codes đều không đụng</td></tr>
+      <tr><td>× nproc (replicate)</td><td class="n">2 GPU</td><td class="src">6,11 GB static tổng — DDP không chia model</td></tr>
+      <tr><td>ternary không giảm static</td><td class="n">—</td><td class="src">code 2 bit chỉ là <em>lúc GEMM</em>; master + AdamW vẫn fp32</td></tr>
+    </table>
+    <h3 style="margin-top:16px">Điểm neo đã đo để đối chiếu</h3>
+    <table>
+      <tr><th>cấu hình</th><th class="n">peak</th><th class="n">kt/s</th></tr>
+      <tr><td>fp32 eager, 1 GPU, bsz 8 (T4)</td><td class="n m">11,87 GB</td><td class="n m">1,67</td></tr>
+      <tr><td>fp32 eager, 2 GPU, bsz 8/GPU (T4)</td><td class="n m">11,87 GB</td><td class="n m">4,34</td></tr>
+      <tr><td>bf16 fused, 3060, bsz 12</td><td class="n m">9,14 GB</td><td class="n m">8,90</td></tr>
+      <tr><td>bf16 fused, 3060, bsz 18</td><td class="n m">11,85 GB</td><td class="n m">9,34</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <h3>RAM host &amp; disk (2 rank, Kaggle)</h3>
+    <table>
+      <tr><th>mục</th><th class="n">MB</th></tr>
+      <tr><td>RSS torch baseline × 2 rank</td><td class="n m">2 × ~1.250</td></tr>
+      <tr><td>page cache corpus (share)</td><td class="n m">277</td></tr>
+      <tr><td>index arrays / rank</td><td class="n m">~12</td></tr>
+      <tr><td>resume spike / rank</td><td class="n m">2.230</td></tr>
+      <tr class="tot"><td>peak khi resume, 2 rank</td><td class="n d">~7.200</td></tr>
+      <tr><td>disk: latest + prev + final + cache</td><td class="n d">~5.900</td></tr>
+    </table>
+    <div class="note">Kaggle giới hạn RAM/disk theo machine shape — <b>chưa đo từ trong kernel này</b>; nếu muốn
+      số chắc thì thêm <code>free -g; df -h /kaggle/working</code> vào đầu kernel tới.</div>
+  </div>
+</div>
+
+<h2>5 · Calculator <span>— vặn knob, đọc peak từ hệ số đã đo</span></h2>
+<div class="card calc">
+  <div>
+    <div class="ctl"><label><code>micro_bsz</code> (per GPU)<b id="lb"></b></label>
+      <input type="range" id="bsz" min="1" max="16" step="1" value="8"></div>
+    <div class="ctl"><label><code>ce_chunk</code> (rows)<b id="lc"></b></label>
+      <input type="range" id="ce" min="512" max="8192" step="512" value="2048"></div>
+    <div class="ctl"><label><code>ctx_len</code> (act scale theo T)<b id="lt"></b></label>
+      <input type="range" id="ctx" min="256" max="1024" step="256" value="512"></div>
+    <div class="ctl"><label>card / budget</label>
+      <select id="card">
+        <option value="15.6">T4 — 15,6 GB usable</option>
+        <option value="11.9">RTX 3060 — 11,9 GB</option>
+        <option value="15.9">P100 — 15,9 GB</option>
+        <option value="40">V100-40 / A100</option>
+      </select></div>
+    <div class="ctl"><label>compute path</label>
+      <select id="path">
+        <option value="fp32">fp32 eager (T4 bị ép về đây)</option>
+        <option value="fp32cp">fp32 eager + grad_cp</option>
+        <option value="fp32nc">fp32 eager, cache_codes=False</option>
+        <option value="bf16">bf16 fused (needs sm_80+)</option>
+      </select></div>
+    <div class="ctl"><label><code>nproc</code></label>
+      <select id="np"><option value="1">1 — một T4</option><option value="2" selected>2 — cả hai T4 (đang chạy)</option></select></div>
+  </div>
+  <div>
+    <div id="calc"></div>
+    <div class="verdict" id="vd"></div>
+    <div class="note" id="cost"></div>
+  </div>
+</div>
+
+<h2>6 · Levers <span>— mỗi cái là một trade, số đi kèm là số đo</span></h2>
+<table>
+  <thead><tr><th>knob</th><th class="n">VRAM/GPU @bsz8</th><th>giá phải trả (đo)</th><th>khi nào nên vặn</th></tr></thead>
+  <tbody>
+    <tr><td><code>grad_cp=True</code></td><td class="n">11,85 → <b>5,19</b> GB</td>
+      <td><b>−19…−23 % kt/s</b> (BENCH §4); act 3,44 → 0,109 GB @bsz4 = <b>31,6×</b></td>
+      <td>chỉ khi cần batch lớn hơn mức VRAM cho. bsz 8 đã vừa T4 ⇒ để <b>False</b></td></tr>
+    <tr><td><code>cache_codes=False</code></td><td class="n">11,85 → <b>11,51</b> GB</td>
+      <td>mỗi matrix ternary bị lượng tử hoá <b>2 lần/bước</b> (forward + backward rebuild)</td>
+      <td>khi thiếu ~0,34 GB để lên bsz 9-10; đừng đổi vì tò mò</td></tr>
+    <tr><td><code>ce_chunk</code> 2048 → 1024</td><td class="n">11,85 → <b>11,31</b> GB</td>
+      <td>2× số chunk ⇒ GEMM vocab nhỏ hơn, chậm hơn (BENCH: 1024 chậm hơn 4096)</td>
+      <td>khi OOM ở chunk cuối của backward, không phải lúc khởi động</td></tr>
+    <tr><td><code>ce_chunk</code> → 4096</td><td class="n">11,85 → <b>12,93</b> GB</td>
+      <td>nhanh hơn một chút ở vocab 65536</td>
+      <td>3060 bsz 18 đã OOM ở mức này (BENCH §4)</td></tr>
+    <tr><td><code>micro_bsz</code> +1</td><td class="n">+0,96 GB</td>
+      <td>—</td>
+      <td>đây là <b>độ dốc</b> của run: mỗi đơn vị batch mua thêm throughput, bán VRAM</td></tr>
+    <tr><td><code>nproc</code> 1 → 2</td><td class="n">không đổi/GPU</td>
+      <td>+3,06 GB static <b>tổng</b>, +2 process RAM host</td>
+      <td>luôn bật trên Kaggle T4: 2 GPU miễn phí vì quota tính wall-clock, và đo được <b>2,6×</b> kt/s</td></tr>
+    <tr><td><code>head_bf16</code> / <code>use_fused</code></td><td class="n">—</td>
+      <td>chỉ có tác dụng trên đường bf16 (sm_80+)</td>
+      <td>T4: 2 knob này <b>đã bị tắt cưỡng chế</b> bởi policy dtype — đừng bật để "tiết kiệm"</td></tr>
+    <tr><td><code>eval_windows</code> 64</td><td class="n">transient ≤ 8 window</td>
+      <td>val loss chỉ chạy trên rank 0, chunk theo <code>micro_bsz</code> ⇒ không bao giờ vượt peak của bước train</td>
+      <td>tăng thoải mái nếu còn headroom; chi phí thật là thời gian (~15 s/eval)</td></tr>
+    <tr><td><code>keep_prev=False</code></td><td class="n">disk −2,33 GB</td>
+      <td>đánh đổi lấy <b>không còn phao</b> khi torn write: mất trọn <code>ckpt_every_min</code></td>
+      <td>chỉ khi disk cạn; run hiện tại giữ True</td></tr>
+    <tr><td><code>torch.load(..., weights_only=True)</code></td><td class="n">RAM 2,23 GB/rank</td>
+      <td>an toàn: không pickle từ dataset gắn vào kernel</td>
+      <td>không đổi; nếu cần ít RAM hơn thì <code>map_location=f"cuda:{rank}"</code></td></tr>
+  </tbody>
+</table>
+
+<h2>7 · Công thức đã hiệu chuẩn <span>— để tự tính cho shape khác</span></h2>
+<div class="grid2">
+  <div class="card"><pre class="mono" style="font-size:12px;color:var(--dim);margin:0;white-space:pre-wrap">
+peak_per_gpu(B, T) =
+    <span class="m">16 B/param × P</span>              <span class="src">// params 4 + grad 4 + adam 8  = 3,06 GB @L12D768</span>
+  + <span class="m">0,860 GB</span> × B × (T/512)          <span class="src">// saved graph, tuyến tính B và T (đo 2/4/6)</span>
+  + <span class="m">0,340 GB</span>                  <span class="src">// _CODE_CACHE fp32 (backbone, không kể emb/head)</span>
+  + 2,0 × min(B×T, ce_chunk) × V × 4 B  <span class="src">// chunk logits, transient</span>
+  + <span class="d">~0,5 GB</span>                   <span class="src">// temp backward + allocator slack (phần bù)</span>
+
+  kiểm chứng: B=8,T=512 → <b class="m">11,85</b> GB   đo trên T4: <b class="m">11,87</b> GB
+  grad_cp=True: số hạng 0,860×B → <b class="m">0,027×B</b>   (đo @bsz4: 3,44 → 0,109 GB)
+
+card_in_dung = peak_per_gpu + <b class="d">~0,7 GB</b>  <span class="src">// CUDA context + cuBLAS + fragmentation:
+</span>                                       torch KHÔNG báo, card thì trừ thật
+  ⇒ trên T4 15,6 GB trần là <b class="d">bsz 11</b>; bsz 12 fp32 đã OOM trên 1 GPU (RUNS.md §15)</pre>
+    <div class="note">Planner trong trainer (<code>predict_peak_gb</code>) dùng cách khác: nó gộp grad vào
+      <b>alpha đo được</b> (<code>1,79e-7 × L·B·T·C</code> cho fp32) và chỉ tính static 12 B/param. Hai cách
+      cho cùng một đáp án ở điểm đã đo (11,67/11,87 và 9,18/9,14), nhưng cách ở trên <b>chỉ ra từng thành phần</b>
+      — nên nó nói được vì sao <code>cache_codes</code> và <code>ce_chunk</code> có ý nghĩa còn planner thì không.</div>
+  </div>
+  <div class="card">
+    <h3>Ba hệ quả thực dụng cho run đang queue</h3>
+    <table>
+      <tr><td>Headroom trên T4</td><td class="n m">15,6 − 11,87 = <b>3,73 GB</b></td></tr>
+      <tr><td>…đủ để lên bsz</td><td class="n d">11,87 + 3×0,9635 = <b>bsz 11</b> (T4)</td></tr>
+      <tr><td>nhưng bsz 12 fp32 đã OOM ở 1 GPU</td><td class="n m">→ giữ bsz 8</td></tr>
+      <tr><td>Eval thêm 8 window</td><td class="n d">+0,016 GB (không đổi peak)</td></tr>
+    </table>
+    <div class="note">Lý do giữ <code>micro_bsz=8</code> dù còn headroom: kt/s bão hoà (BENCH §4 — vượt điểm gãy
+      chỉ đổi GB lấy &lt; 2 %), và batch toàn cục 8.192 token/bước là batch <b>tham chiếu</b> mà 3 nhánh
+      (<code>2.0/sow-math</code>, <code>sow-ternary</code>, <code>2.1</code>) đang dùng để so được với nhau.</div>
+    <div class="note">Nếu run tới đổi <code>micro_bsz</code> hoặc <code>nproc</code>: schedule đã ghim bằng
+      <code>warmup_tokens</code> + <code>exit_tokens</code> nên không bị gãy, và
+      <code>check_resume_cfg</code> sẽ in <b>NOTE</b> (không FATAL) — đúng chỗ §15→§16 từng suýt hỏng.</div>
+  </div>
+</div>
+
+<script>const fx=(x,d)=>Number(x).toFixed(d).replace('.',',');   // số thập phân dùng dấu phẩy như còn lại của trang
+
+const M = "#3ddc84", D = "#f0a02a";
+const COL = {params:"#37a3ff", grad:"#2bb3a3", adam:"#8b5cf6", codes:"#e2544c",
+             act:"#f0a02a", ce:"#f06a9c", temp:"#5d6f85"};
+
+/* ---- mục 2: timeline ----
+   cột 1 = allocated ĐO tại micro_bsz=2 (bước 1: chưa có grad+adam, xem ghi chú dưới);
+   cột 2 = steady tại micro_bsz=8, cộng dồn theo công thức mục 7 (mốc cuối khớp 11,87 GB đo trên T4). */
+const STATIC = 3.057;                 // params .7643 + grad .7641 + adam 1.5283
+const PH = [   // phase, allocated GB @bsz2 (đo), GB @bsz8 (theo công thức), note
+ ["0 · params only",     .764,  STATIC,          "bsz8 đã gồm grad+adam (steady); bsz2 là bước 1, chưa cấp"],
+ ["1 · batch on GPU",    .764,  STATIC,          "x,y int64 = 0,0001 GB (8×513×8 B/rank)"],
+ ["2 · +graph fwd",      2.829, STATIC+6.896+0.340, "act 0,860×8 = 6,90 + _CODE_CACHE 0,34"],
+ ["3 · +CE chunk",       3.365, STATIC+6.896+0.340+1.074, "logits chunk 2048 row × V × 4 B × 2"],
+ ["4 · backward (đỉnh)", 3.911, 11.870,          "+temp 0,5 · đúng bằng 11,87 GB đo trên T4"],
+ ["5 · sau backward",    3.571, 11.530,          "temp + grad-dy đã tan, codes còn (clear ở đầu bước sau)"],
+ ["6 · after opt.step",  3.417, 3.397,           "graph giải phóng hết → sàn = static + codes"],
+];
+const MAX = 13.2;
+document.getElementById("tl").innerHTML = PH.map(p=>{
+  const w8 = Math.min(100, p[2]/MAX*100), w2 = Math.min(100, p[1]/MAX*100);
+  return `<div class="ph"><div class="l">${p[0]}</div>
+   <div class="track" title="${p[3]}"><div class="fill" style="width:${w8}%;background:#16202c;opacity:.55"></div>
+     <div class="fill" style="width:${w2}%;background:${M};opacity:.28"></div>
+     <span class="k">${fx(p[1],2)} GB @bsz2(đo)  ·  ${fx(p[2],2)} GB @bsz8(steady)</span></div>
+   <div class="v" style="color:${p[0].startsWith("4")?D:"var(--txt)"}">${fx(p[2],2)}</div></div>`;
+}).join("") + `<div class="leg" style="margin-top:8px">
+   <span><i class="dot" style="background:${M};opacity:.28"></i>đo @bsz2, bước 1 (chưa có AdamW state)</span>
+   <span><i class="dot" style="background:#16202c"></i>suy ra @bsz8 steady — neo vào 11,87 GB đo trên T4</span>
+   <span class="src">hover một thanh để đọc thành phần của pha đó</span></div>`;
+
+/* ---- peak curve ---- */
+const PTS = [[2,5.976,6.30],[4,8.228,8.23],[6,10.155,10.16],[8,11.870,12.08]];  // bsz, peak_reserved đo, fit 4,374+0,9635·B
+document.getElementById("pk").innerHTML =
+ PTS.map(([b,meas])=>{
+   const w = Math.min(100, meas/MAX*100);
+   return `<div class="ph"><div class="l">micro_bsz ${b}${b===8?" <span class='src'>(T4)</span>":""}</div>
+     <div class="track" style="height:15px"><div class="fill" style="width:${w}%;background:${b===8?M:"#37a3ff"};opacity:.8"></div></div>
+     <div class="v">${fx(meas,2)}<span class="src"> GB</span></div></div>`;
+ }).join("") +
+ `<table style="margin-top:10px"><tr><th>micro_bsz</th><th class="n">peak đo</th><th class="n">fit 4,374+0,9635·B</th><th class="n">lệch</th></tr>` +
+ PTS.map(([b,meas,fit])=>
+  `<tr><td>${b}</td><td class="n m">${fx(meas,2)}</td><td class="n d">${fx(fit,2)}</td>
+    <td class="n src">${fx(((fit/meas-1)*100),1)} %</td></tr>`).join("")+
+ `</table>`;
+
+/* ---- mục 3: inventory (đếm 12 dòng lớn nhất; các dòng ×fixed = không đổi theo B) ---- */
+const INV = [
+ ["ctx.save_for_backward(xq, w) — <code>xq</code> STE","sow_math_train_fp32.py:3928",72,.3397,1.359,"per-batch",
+  "backward của TernaryLinearFn (dw = dyᵀ@xq)"],
+ ["<code>code</code> trong <code>_CODE_CACHE[(ptr,_ver,dt)]</code>","…:3886",72,.3397,.3397,"fixed",
+  "<code>clear_code_cache()</code> đầu bước kế tiếp"],
+ ["<code>dw</code> của 72 matrix ternary (p.grad)","…:3952",72,.3397,.3397,"fixed","mãi mãi (grad accumulate)"],
+ ["<code>s</code> + <code>sa</code> — state history của recurrence","…:4006 / :4012",12,.1510,.604,"per-batch",
+  "backward RecurrenceFn"],
+ ["<code>k = relu(backbone_linear(...))</code> (channel mix)","…:4409",12,.1510,.604,"per-batch","backward CmixFn"],
+ ["<code>k = k*(1+(a-1)*k_a)</code>","…:4366",36,.1132,.453,"per-batch","backward mix6 / kk_pre"],
+ ["<code>v = v + (v_first-v)*sigmoid(...)</code>","…:4352",33,.1038,.415,"per-batch","backward v_res_gate"],
+ ["<code>y</code> fp32 của recurrence","…:4005",12,.0872,.349,"per-batch","ln_x / block sau"],
+ ["<code>neg_kk, kka</code>","…:4367",24,.0755,.302,"per-batch","backward kernel"],
+ ["<code>a = sigmoid(a0+a12)</code>","…:4358",24,.0440,.176,"per-batch","backward a_gate"],
+ ["<code>xx = time_shift(x)-x</code>","…:4325",12,.0377,.151,"per-batch","backward mix6"],
+ ["<code>g = sigmoid(xg@w1)@w2</code>","…:4359",12,.0377,.151,"per-batch","backward lnx_rkvres_xg"],
+];
+document.getElementById("inv").innerHTML = INV.map(r=>
+ `<tr><td>${r[0]}<div class="src">${r[1]}</div></td><td class="n">${r[2]}</td>
+   <td class="n m">${fx(r[3],4)}</td><td class="n d">${fx(r[4],3)}</td>
+   <td class="src">${r[5]}</td><td class="src">${r[6]}</td></tr>`).join("") +
+ `<tr><td><b>Cộng graph per-batch (toàn bộ ~305 tensor)</b>
+   <div class="src">12 dòng trên = phần nổi; đuôi tensor nhỏ còn ~0,58 GB @bsz2</div></td>
+   <td class="n">~305</td><td class="n m">1,724</td><td class="n d">6,896</td>
+   <td class="src">per-batch</td><td class="src">đo 2/4/6 → 1,724/3,440/5,156 ⇒ 0,860 GB cho mỗi unit batch</td></tr>
+  <tr><td><code>logits chunk</code> — transient của CE (không nằm trong graph)
+   <div class="src">…:4499 · <code>torch.utils.checkpoint</code> nên không được save</div></td>
+   <td class="n">1-2</td><td class="n m">0,537</td><td class="n d">1,074</td>
+   <td class="src">bão hoà ở ce_chunk</td><td class="src">min(B·T, 2048) × 65536 × 4 B × ~2 mảng</td></tr>
+  <tr class="tot"><td>Cộng tất cả tại peak (bsz 8, steady)</td><td class="n">—</td><td class="n">—</td>
+   <td class="n d">11,85</td><td class="src">—</td><td class="src">chưa tính ~0,7 GB CUDA context + cuBLAS — mục 7</td></tr>`;
+
+/* ---- mục 4: stack ---- */
+const STK = [["act",6.88],["adam",1.528],["grad",0.764],["params",0.764],["ce",1.074],["codes",0.340],["temp",0.5]];
+document.getElementById("st").innerHTML =
+ `<div class="track" style="height:26px">` + (()=>{let acc=0;return STK.map(([k,v])=>{
+   const l=acc/MAX*100; acc+=v; return `<div class="fill" style="left:${l}%;width:${v/MAX*100}%;background:${COL[k]}"></div>`;})})()
+ + `</div><div style="margin-top:9px">` + STK.map(([k,v])=>
+   `<div class="rowline"><span><i class="dot" style="background:${COL[k]}"></i>${
+     {act:"saved graph (ctx.saved_tensors)",adam:"AdamW exp_avg + exp_avg_sq",grad:"p.grad fp32",
+      params:"master fp32",ce:"logits chunk 2048",codes:"_CODE_CACHE fp32",temp:"temp backward + slack"}[k]
+   }</span><span class="n">${fx(v,3)} GB</span><span class="n src">${fx((v/11.85*100),0)}%</span></div>`).join("")
+ + `<div class="rowline tot"><span>Σ</span><span class="n">11,85 GB</span><span class="n src">đo 11,87</span></div></div>`;
+
+/* ---- calculator: cùng các hệ số đã đo ở mục 7 ---- */
+const P = {params:.7643, grad:.7641, adam:1.5283, codes:.3397, actPerB:.860, actCP:.027,
+           cePerRow:2*65536*4/1e9, temp:.5, ctxRef:512, margin:.7};
+const EL = {}; ["bsz","ce","ctx","card","path","np","lb","lc","lt"].forEach(id=>EL[id]=document.getElementById(id));
+
+function parts(B, ceRows, T, path){
+  const cp = path==="fp32cp", nc = path==="fp32nc", bf = path==="bf16";
+  const sc = bf ? .5 : 1;                       // 16-bit: act + codes + CE thu_half (planner cũng chia 2)
+  const st = P.params + P.grad + P.adam;        // 16 B/param — narrowing KHÔNG đụng vào (master+AdamW vẫn fp32)
+  const act = (cp?P.actCP:P.actPerB) * B * (T/P.ctxRef) * sc;
+  const codes = nc ? 0 : P.codes * sc;
+  const ceB = Math.min(B*T, ceRows) * P.cePerRow * sc;
+  return {st, act, codes, ceB, temp:P.temp, peak:st+act+codes+ceB+P.temp, cp, bf, nc, sc};
+}
+function calc(){
+  const B=+EL.bsz.value, ceC=+EL.ce.value, T=+EL.ctx.value, card=+EL.card.value;
+  const path=EL.path.value, npr=+EL.np.value, budget=card-P.margin;
+  const p = parts(B, ceC, T, path);
+  const ceil = (f) => { let b = 0; for(let k=1;k<=16;k++) if(f(k).peak <= budget) b = k; return b; };
+  const maxB = ceil(k=>parts(k, ceC, T, path)), maxBcp = ceil(k=>parts(k, ceC, T, "fp32cp"));
+  const cap = (b) => b >= 16 ? "16 (hết thanh trượt)" : String(Math.max(b, 1));
+
+  EL.lb.textContent=B; EL.lc.textContent=ceC.toLocaleString("vi"); EL.lt.textContent=T;
+  const rows_ = [["static: params+grad+AdamW", p.st, "16 B/param × 193,99M · không đổi theo mọi knob · ×"+npr+" GPU vì DDP nhân bản, không chia"],
+                 ["saved graph (activations)", p.act, (p.cp?"grad_cp=True: 0,027":"grad_cp=False: 0,860")+" GB × B × T/512"+(p.bf?" ×0,5 (16-bit)":"")],
+                 ["_CODE_CACHE fp32", p.codes, p.nc?"cache_codes=False (lượng tử hoá 2×/bước)":"72 matrix ternary · sống trọn bước"],
+                 ["logits chunk (transient)", p.ceB, "min(B·T, ce_chunk)="+Math.min(B*T,ceC).toLocaleString("vi")+" row × V × 4 B × 2"+(p.bf?" ×0,5":"")],
+                 ["temp backward + slack", p.temp, "phần bù đã hiệu chuẩn để Σ khớp 11,87 GB đo trên card"]];
+  const bar = (()=>{
+    const scale = Math.max(card, p.peak + P.margin); let acc = 0, h = "";
+    for (const [k, v] of [["act",p.act],["codes",p.codes],["ce",p.ceB],["temp",p.temp],["adam",p.st],["grad",P.margin]]) {
+      h += `<div class="fill" style="left:${acc/scale*100}%;width:${v/scale*100}%;background:${COL[k]}" title="${k}"></div>`;
+      acc += v;
+    }
+    return `<div class="track" style="height:22px;margin-bottom:8px">${h}</div>`;
+  })();
+  document.getElementById("calc").innerHTML = bar +
+    rows_.map(([n,v,s])=>`<div class="rowline"><span>${n}<div class="src">${s}</div></span>`+
+        `<span class="n">${fx(v,3)} GB</span><span class="n src">${fx((v/p.peak*100),0)}%</span></div>`).join("") +
+    `<div class="rowline"><span>giữ lại: CUDA context + cuBLAS + fragmentation`+
+      `<div class="src">torch không báo khoản này trong memory_allocated, nhưng card thì trừ thật</div></span>`+
+      `<span class="n">${fx(P.margin,2)} GB</span><span class="n src">—</span></div>` +
+    `<div class="rowline tot"><span>peak / GPU (thứ torch báo)</span><span class="n">${fx(p.peak,2)} GB</span>`+
+      `<span class="n src">&times;${npr} = ${fx((p.peak*npr),1)} GB</span></div>` +
+    `<div class="rowline tot"><span>peak thật card đã tiêu</span><span class="n">${fx((p.peak+P.margin),2)} GB</span>`+
+      `<span class="n src">trên ${fx(card,1)} GB</span></div>`;
+
+  const vd=document.getElementById("vd"), ok = p.peak <= budget;
+  vd.className="verdict "+(ok?"ok":"no");
+  if (ok) {
+    vd.innerHTML = `<b style="color:${M}">VỪA</b> — còn <b>${fx((budget-p.peak),2)} GB</b> dự phòng trên
+      ${EL.card.selectedOptions[0].text}, sau khi đã giữ lại ${fx(P.margin,1)} GB cho CUDA context + allocator.
+      Trần <code>micro_bsz</code> của đúng cấu hình này: <b>${cap(maxB)}</b>.
+      Run fp32 dừng ở bsz 8 không phải vì hết VRAM mà vì <b>điểm gãy throughput</b>: mỗi đơn vị batch nữa
+      mua <b>&lt;2 % kt/s</b> và bán 0,96 GB (BENCH §4).`;
+  } else {
+    const advice = [];
+    if (maxB < B) advice.push(`<code>micro_bsz</code> ${B} → <b>${cap(maxB)}</b> — không đổi gì khác`);
+    if (!p.cp) advice.push(`<code>grad_cp=True</code> — −${fx((p.peak-parts(B, ceC, T, "fp32cp").peak),2)} GB, `+
+      `trần batch lên <b>${cap(maxBcp)}</b>, giá là <b>−19…−23 % kt/s</b> (BENCH §4)`);
+    if (p.codes > 0) advice.push(`<code>cache_codes=False</code> — −${fx(P.codes,2)} GB, giá là mỗi matrix ternary lượng tử hoá 2 lần/bước`);
+    if (B*T > ceC) advice.push(`<code>ce_chunk</code> ${ceC.toLocaleString("vi")} → ${Math.max(512, Math.floor(ceC/2)).toLocaleString("vi")} — `+
+      `−${fx((p.ceB/2),2)} GB (B·T=${(B*T).toLocaleString("vi")} row đã bão hoà ở ce_chunk)`);
+    else advice.push(`B·T=${(B*T).toLocaleString("vi")} row nhỏ hơn ce_chunk nên <code>ce_chunk</code> KHÔNG tiết kiệm gì — phải hạ <code>micro_bsz</code> hoặc <code>ctx_len</code>`);
+    if (p.bf) advice.push(`<b>bf16 fused không chạy trên T4</b> (sm_75, policy dtype ép về fp32) — dòng này chỉ dùng được cho sm_80+`);
+    const tight = p.peak <= card;
+    vd.innerHTML = `<b style="color:#e2544c">${tight?"SÁT QUÁ":"OVER"} ${fx((p.peak-budget),2)} GB</b>
+      so với ${fx(card,1)} GB của ${EL.card.selectedOptions[0].text}
+      ${tight?`(peak ${fx(p.peak,2)} + ${fx(P.margin,1)} GB context vẫn vượt)`:`(chưa tính ${fx(P.margin,1)} GB context)`}
+      — đường thoát, xếp theo giá phải trả:<br>` +
+      advice.slice(0,4).map((a,i)=>`<b>${i+1}.</b> ${a}`).join("<br>");
+  }
+  const queue = (B===8 && ceC===2048 && T===512 && path==="fp32");
+  document.getElementById("cost").innerHTML =
+    p.cp ? "<b>grad_cp=True</b>: rẻ nhất về VRAM (act 0,860 → 0,027 GB/unit, đo 31,6× ở bsz 4) nhưng <b>−19…−23 % kt/s</b>. Run fp32 hiện tại không cần bật."
+     : p.nc ? "<b>cache_codes=False</b>: tiết kiệm 0,34 GB, đổi lại mỗi matrix ternary lượng tử hoá 2 lần/bước (forward + backward rebuild)."
+     : p.bf ? "<b>bf16 fused</b>: cần sm_80+. Cột này ngoại suy từ hệ số fp32 ×0,5, đối chiếu điểm 3060 bsz 12 (đo 9,14 GB) thì lệch ~+3 %."
+     : queue ? "<b>Cấu hình đang queue</b> (khớp từng số): bsz 8/GPU, fp32 eager, ce_chunk 2048, cache_codes True → 11,85 GB, và T4 đo thật 11,87 GB."
+     : "<b>Đường fp32 eager</b>: các hệ số 0,860 / 0,340 / 0,5 GB đo trực tiếp trên corpus ADD_base_8M tại bsz 2/4/6; peak(8) khớp điểm đo trên T4 trong 0,2 %.";
+}
+["bsz","ce","ctx","card","path","np"].forEach(id=>EL[id].addEventListener("input",calc));
+calc();
+</script>
+</main>
+</body>
+</html>

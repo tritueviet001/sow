@@ -1,0 +1,31 @@
+# build tree + every run's output dir (README's commands recreate them)
+build/
+out/
+out_*/
+# ov_*/ = output dirs of tests/dp_overlap.py (gate 10). The gate rmtree's each one before it runs
+# (tests/dp_overlap.py:106), so what is left on disk is only the corpse of the last run -- 15 dirs,
+# 224 MB here. out_*/ covered every other gate's scratch; this one was never listed.
+ov_*/
+*.o
+*.d
+*.pt
+*.pth
+*.log
+*.csv
+*.bin
+*.nsys-rep
+*.sqlite
+
+# Checkpoint side files. SOWC keeps its byte layout for tools/sowc2pt.py + 2.1's evaluator, so every
+# piece of per-rank / per-run state lives NEXT TO it under its own suffix, and none of those suffixes
+# was listed here: *.pt matches a checkpoint but not `ckpt_last.pt.mub`. Out dirs hid the problem
+# because out_*/ swallowed the whole directory; a gate that writes into ov_*/ exposed it.
+*.swod
+*.mub
+*.mub.r*
+*.vmap
+*.dsam
+*.afd
+
+# the Kaggle run logs are evidence, not scratch -- they are what the README's T4 column is measured from
+!runs/*.log

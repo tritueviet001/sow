@@ -1,0 +1,126 @@
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "do_bench": 0, "do_ckpt_equiv": 0, "do_eval": 1, "do_gradcheck": 0, "do_plan": 0, "do_train": 0, "eval_gpu": 1, "eval_limit": 500, "exit_tokens": 144953856, "head_size": 64, "lr_final": 6e-05, "lr_init": 0.0006, "n_embd": 768, "n_layer": 12, "out_dir": "/kaggle/working/run1", "save_every": 0, "seed": 42, "sm": 75, "train_accum": 3, "train_ctx_len": 1024, "train_grad_ckpt": 1, "train_micro_bsz": 2, "train_steps": 120, "vocab_size": 65536, "warmup_steps": 267}
+[setup] 28 files under /kaggle/working/sow22
+
+########## 0. the card ##########
+[07:53:13] $ nvcc --version | tail -2
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+[07:53:13] $ nvidia-smi -L
+GPU 0: Tesla T4 (UUID: GPU-460dfcc1-cc90-df6b-0c5b-5ac8b56f2a41)
+GPU 1: Tesla T4 (UUID: GPU-ad602b91-8cbe-1c98-a8af-fdbd4b82c664)
+[07:53:13] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, Tesla T4, 15360 MiB
+1, Tesla T4, 15360 MiB
+
+########## 1. build for sm_75 ##########
+[07:53:14] $ make SM=75 -j2 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/wkv7.cu -o src/wkv7.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/model.cu -o src/model.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/adamw.cu -o src/adamw.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/data.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/data.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+[07:53:31] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_75.cubin
+ELF file    2: sow_train.2.sm_75.cubin
+ELF file    3: sow_train.3.sm_75.cubin
+ELF file    4: sow_train.4.sm_75.cubin
+ELF file    5: sow_train.5.sm_75.cubin
+ELF file    6: sow_train.6.sm_75.cubin
+ELF file    7: sow_train.7.sm_75.cubin
+ELF file    8: sow_train.8.sm_75.cubin
+[build] SASS arches present: ['sm_75']
+
+########## 2. VRAM budget the engine is asking for ##########
+[07:53:32] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 grad_ckpt=1
+
+=== sow-math 2.2 — plan ===
+model      : L=12  D=768  heads=12  head_size=64  V=65536  ffn=3072  ctx=1024  chunk=16  bitnet=1  grad_ckpt=1
+params     : 191084544  (~0.19 B)
+fp32 optim : master=0.71 GB  grads=0.71 GB  adam(m,v)=1.42 GB  => 2.85 GB static
+activation : ~1.69 GB (no checkpointing, bsz=2*ctx=1024, all L layers)  |  ~0.28 GB with grad-checkpoint  [lower bound; the CE chunk adds ~16 x [ce_chunk,V] fp32 buffers. Measured peaks in README.md]
+budget     : one T4 = ~14 GB usable, and it must hold static + ONE micro-batch graph (no sharding yet).
+fp32-eager ceiling (states only): 1 GPU ~0.94 B param  |  2 GPU + ZeRO-1 ~1.25 B param (12 B/param per rank).
+4B needs 64 GB of state, 7B 112 GB vs 2xT4 ~28 GB  =>  4-7B INFEASIBLE in plain fp32 AdamW.
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [missing] ZeRO-1 optimizer shard over 2 ranks   => adam halves per GPU (needs NCCL + a 2nd GPU)
+  [missing] int8/pack2 ternary master + quantised grads => the only way under 4 B/param
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 6. score it with 2.1's evaluator, on the SECOND T4 ##########
+[eval] weights mounted from a previous run: /kaggle/input/notebooks/tritueviet/sow-math-22-t4x2/run1/sow-2.2.pth
+
+===== eval --bitnet =====
+[07:53:48] $ CUDA_VISIBLE_DEVICES=1 /usr/bin/python3 /kaggle/working/sow22/eval/sow_math_eval.py --weights /kaggle/input/notebooks/tritueviet/sow-math-22-t4x2/run1/sow-2.2.pth --test /kaggle/working/sow22/eval/eval_data/ADD_base_test.jsonl --limit 500 --bitnet
+[load] /kaggle/input/notebooks/tritueviet/sow-math-22-t4x2/run1/sow-2.2.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] ternarized 72 backbone matrices + int8 activations | blocks.0.att.key: -1=34.1% 0=31.7% +1=34.2%
+  50/500  exact=0/50 (0.0%)  26s
+  100/500  exact=0/100 (0.0%)  51s
+  150/500  exact=0/150 (0.0%)  75s
+  200/500  exact=0/200 (0.0%)  99s
+  250/500  exact=0/250 (0.0%)  123s
+  300/500  exact=0/300 (0.0%)  147s
+  350/500  exact=1/350 (0.3%)  170s
+  400/500  exact=1/400 (0.2%)  194s
+  450/500  exact=1/450 (0.2%)  218s
+  500/500  exact=1/500 (0.2%)  242s
+
+=== exact-match 1/500 = 0.20% | 1784 gen tok in 242s (7.4 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 1/382 = 0.26%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred='-1110'
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred='-1010'
+  ✗ '723 + 909 = ?'  ref='1632'  pred='1124'
+  ✗ '-757 + -567 = ?'  ref='-1324'  pred='-1224'
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred='103'
+  ✗ '1636 - 603 = ?'  ref='1033'  pred='-1110'
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred='108'
+  ✗ '908 - -1727 = ?'  ref='2635'  pred='1124'
+  ✗ '1494 + 9 = ?'  ref='1503'  pred='-106'
+  ✗ '356 - -1649 = ?'  ref='2005'  pred='1124'
+
+===== eval --fp32-eval =====
+[07:58:28] $ CUDA_VISIBLE_DEVICES=1 /usr/bin/python3 /kaggle/working/sow22/eval/sow_math_eval.py --weights /kaggle/input/notebooks/tritueviet/sow-math-22-t4x2/run1/sow-2.2.pth --test /kaggle/working/sow22/eval/eval_data/ADD_base_test.jsonl --limit 500 --fp32-eval
+[load] /kaggle/input/notebooks/tritueviet/sow-math-22-t4x2/run1/sow-2.2.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] dense fp32 weights, no quantization (pass --bitnet for the post-hoc ternary probe)
+  50/500  exact=0/50 (0.0%)  15s
+  100/500  exact=0/100 (0.0%)  29s
+  150/500  exact=0/150 (0.0%)  44s
+  200/500  exact=0/200 (0.0%)  59s
+  250/500  exact=0/250 (0.0%)  74s
+  300/500  exact=0/300 (0.0%)  89s
+  350/500  exact=0/350 (0.0%)  103s
+  400/500  exact=0/400 (0.0%)  119s
+  450/500  exact=0/450 (0.0%)  133s
+  500/500  exact=0/500 (0.0%)  148s
+
+=== exact-match 0/500 = 0.00% | 1450 gen tok in 148s (9.8 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred=''
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred=''
+  ✗ '723 + 909 = ?'  ref='1632'  pred=':'
+  ✗ '-757 + -567 = ?'  ref='-1324'  pred=''
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred='35'
+  ✗ '1636 - 603 = ?'  ref='1033'  pred=''
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred=':'
+  ✗ '908 - -1727 = ?'  ref='2635'  pred=':'
+  ✗ '1494 + 9 = ?'  ref='1503'  pred=':'
+  ✗ '356 - -1649 = ?'  ref='2005'  pred=''
+
+########## 7. summary (measured on Tesla T4) ##########
+[done] 469 s on the card
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 1081720 bytes to __results__.html

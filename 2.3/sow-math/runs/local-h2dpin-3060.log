@@ -1,0 +1,254 @@
+# local A/B of pin_h2d — RTX 3060 12 GB, one visible card, CUDA 12.4, sm_86
+# date: 2026-10-30 23:13  host: wall
+# engine: build/sow_train at commit dc24f82
+#
+# question: does the pinned H2D ring shorten the STEP, or only move the wait to another column?
+# world=2 here is two ranks sharing ONE card (plumbing test, not a two-GPU run); that is the
+# saturated case. The T4 case (host = the whole step, card idle) is leg 5f of the Kaggle harness.
+
+
+########## synthetic (không có data=): cô lập đúng một mình phép chép, không có page fault ##########
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1  data_warm=1 pin_h2d=0 phases=1 steps=12 log_every=10
+[h2d] pin_h2d=0 — ids and CE targets travel by one blocking pageable cudaMemcpy per micro-batch, the path the pinned ring replaced
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=6144
+[step     10] loss=6.0953 (ema 9.4646)  lr=6.61e-05  gnorm=79.278  3.96 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.5  data 197.3/0.2  fwd 384.5/384.4  bwd 848.4/1141.2  reduce 0.1/0.0  norm 101.3/3.6  apply 0.7/16.9  gather 0.0/0.0  sync 16.2/0.0
+[phase]   1549.1 of 1549.2 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved /tmp/h2dpin.mqcE/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1  data_warm=1 pin_h2d=1 phases=1 steps=12 log_every=10
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=6144
+[step     10] loss=6.0953 (ema 9.4646)  lr=6.61e-05  gnorm=79.279  3.93 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.5  data 0.7/0.2  fwd 585.4/387.5  bwd 855.7/1150.3  reduce 0.1/0.0  norm 101.9/3.6  apply 0.7/16.9  gather 0.0/0.0  sync 16.2/0.0
+[phase]   1561.3 of 1561.4 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved /tmp/h2dpin.3nXv/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 world=2 data_warm=1 pin_h2d=0 phases=1 steps=12 log_every=10
+[h2d] pin_h2d=0 — ids and CE targets travel by one blocking pageable cudaMemcpy per micro-batch, the path the pinned ring replaced
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[dp] !! both ranks share device 0 because the process sees 1 GPU. This host has one visible card, so this run is a plumbing test, not a two-GPU run: nvidia-smi will show one busy card holding two processes.
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-28699: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-28699: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=2.7519  vram 8.69 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 0.6/2.9  data 427.6/6.9  fwd 830.5/823.8  bwd 1856.3/2465.2  reduce 546.4/355.4  norm 7.6/7.5  apply 0.0/17.2  gather 480.2/463.0  sync 0.0/0.0
+[phase r1]   4149.2 of 4149.2 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 6.3 ms/step over 1 waits = 0.2% of the step, 0.6% of the exchange+norm host time (1034.2 ms)
+[phase r1]   counter wait 1006.8 ms/step over 748 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=2.8224 (ema 7.9392)  lr=1.26e-04  gnorm=36.748  2.95 kt/s  vram 8.69 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 560+488 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/4.6  data 428.7/6.8  fwd 827.8/821.1  bwd 1843.4/2467.6  reduce 563.7/356.1  norm 2.5/2.5  apply 0.7/18.3  gather 480.2/464.1  sync 1.6/0.0
+[phase]   4149.1 of 4149.1 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (1046.3 ms)
+[phase]   counter wait 1010.1 ms/step over 717 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /tmp/h2dpin.bfjI/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 world=2 data_warm=1 pin_h2d=1 phases=1 steps=12 log_every=10
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[dp] !! both ranks share device 0 because the process sees 1 GPU. This host has one visible card, so this run is a plumbing test, not a two-GPU run: nvidia-smi will show one busy card holding two processes.
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-28850: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-28850: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=2.7532  vram 8.69 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 0.6/3.0  data 1.5/6.8  fwd 1260.0/827.5  bwd 1863.7/2474.0  reduce 547.1/355.0  norm 7.2/7.1  apply 0.0/17.0  gather 480.0/463.0  sync 0.0/0.0
+[phase r1]   4160.2 of 4160.3 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 5.9 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (1034.4 ms)
+[phase r1]   counter wait 1007.4 ms/step over 746 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=2.8239 (ema 7.9391)  lr=1.26e-04  gnorm=36.361  2.94 kt/s  vram 8.69 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 568+489 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/4.6  data 1.2/6.8  fwd 1256.2/823.0  bwd 1850.4/2476.5  reduce 567.0/357.1  norm 2.5/2.5  apply 0.6/18.3  gather 480.0/463.9  sync 1.7/0.0
+[phase]   4160.2 of 4160.2 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (1049.5 ms)
+[phase]   counter wait 1013.6 ms/step over 717 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /tmp/h2dpin.HWFL/sow-final.pt
+rc=0
+
+
+########## cùng bốn nhánh, nhưng có corpus thật + data_warm=1 (đọc được với leg 5f của harness Kaggle) ##########
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1  data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=0 phases=1 steps=12 log_every=10
+[h2d] pin_h2d=0 — ids and CE targets travel by one blocking pageable cudaMemcpy per micro-batch, the path the pinned ring replaced
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[data] warm=1 over 277.5 MB in 0.02 s (17375.7 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=6144
+[step     10] loss=3.6231 (ema 7.0642)  lr=6.61e-05  gnorm=30.115  3.94 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.5  data 197.8/0.2  fwd 386.3/386.2  bwd 853.3/1147.1  reduce 0.1/0.0  norm 101.7/3.6  apply 0.7/16.9  gather 0.0/0.0  sync 16.3/0.0
+[phase]   1556.6 of 1556.7 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved /tmp/h2dpin.VzRI/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1  data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=1 phases=1 steps=12 log_every=10
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[data] warm=1 over 277.5 MB in 0.02 s (17310.4 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=6144
+[step     10] loss=3.6231 (ema 7.0642)  lr=6.61e-05  gnorm=30.159  3.92 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.5  data 0.6/0.2  fwd 586.4/388.2  bwd 858.5/1153.7  reduce 0.1/0.0  norm 102.1/3.6  apply 0.6/16.9  gather 0.0/0.0  sync 16.3/0.0
+[phase]   1565.2 of 1565.3 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved /tmp/h2dpin.TZcd/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 world=2 data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=0 phases=1 steps=12 log_every=10
+[h2d] pin_h2d=0 — ids and CE targets travel by one blocking pageable cudaMemcpy per micro-batch, the path the pinned ring replaced
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[dp] !! both ranks share device 0 because the process sees 1 GPU. This host has one visible card, so this run is a plumbing test, not a two-GPU run: nvidia-smi will show one busy card holding two processes.
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-29274: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-29274: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] warm=1 over 277.5 MB in 0.01 s (21340.2 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=3.5599  vram 8.69 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 0.6/3.0  data 427.0/6.7  fwd 835.4/828.8  bwd 1863.6/2473.4  reduce 547.1/355.5  norm 7.4/7.3  apply 0.0/16.8  gather 471.2/454.4  sync 0.0/0.0
+[phase r1]   4152.4 of 4152.4 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 6.1 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (1025.6 ms)
+[phase r1]   counter wait 998.9 ms/step over 751 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=3.5051 (ema 6.9403)  lr=1.26e-04  gnorm=28.145  2.94 kt/s  vram 8.69 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 568+484 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/4.6  data 429.2/6.5  fwd 830.2/823.8  bwd 1851.6/2478.0  reduce 565.1/356.4  norm 2.5/2.5  apply 0.7/18.3  gather 471.3/455.2  sync 1.5/0.0
+[phase]   4152.6 of 4152.6 ms/step accounted = 100%, 0.0 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (1038.8 ms)
+[phase]   counter wait 1002.7 ms/step over 717 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /tmp/h2dpin.8dAI/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 world=2 data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=1 phases=1 steps=12 log_every=10
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[dp] !! both ranks share device 0 because the process sees 1 GPU. This host has one visible card, so this run is a plumbing test, not a two-GPU run: nvidia-smi will show one busy card holding two processes.
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-29653: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-29653: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] warm=1 over 277.5 MB in 0.01 s (21358.8 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=3.5540  vram 8.69 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 0.6/2.9  data 0.6/6.6  fwd 1264.1/830.4  bwd 1866.6/2479.2  reduce 547.3/354.3  norm 7.5/7.4  apply 0.0/17.4  gather 489.4/472.0  sync 0.0/0.0
+[phase r1]   4176.2 of 4176.3 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 6.2 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (1044.2 ms)
+[phase r1]   counter wait 1017.2 ms/step over 751 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=3.5014 (ema 6.9399)  lr=1.26e-04  gnorm=26.887  2.93 kt/s  vram 8.69 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 567+489 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/4.6  data 0.9/6.8  fwd 1258.3/824.5  bwd 1854.5/2482.3  reduce 568.0/357.2  norm 2.5/2.5  apply 0.7/18.3  gather 489.3/473.4  sync 1.8/0.0
+[phase]   4176.4 of 4176.5 ms/step accounted = 100%, 0.0 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (1059.7 ms)
+[phase]   counter wait 1024.1 ms/step over 717 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /tmp/h2dpin.H0tu/sow-final.pt
+rc=0
+
+
+########## lặp lại đúng bốn nhánh trên, để có sàn run-to-run của chính phép so này ##########
+# (một hiệu số ms/step mà không có sàn thì không phải là một con số)
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1  data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=0 phases=1 steps=12 log_every=10   # repeat
+[h2d] pin_h2d=0 — ids and CE targets travel by one blocking pageable cudaMemcpy per micro-batch, the path the pinned ring replaced
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[data] warm=1 over 277.5 MB in 0.02 s (17130.9 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=6144
+[step     10] loss=3.6231 (ema 7.0642)  lr=6.61e-05  gnorm=30.133  3.93 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.5  data 198.3/0.2  fwd 387.7/387.6  bwd 855.5/1149.9  reduce 0.1/0.0  norm 101.9/3.6  apply 0.7/16.9  gather 0.0/0.0  sync 16.3/0.0
+[phase]   1560.9 of 1560.9 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved /tmp/h2dpin.35SN/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1  data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=1 phases=1 steps=12 log_every=10   # repeat
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[data] warm=1 over 277.5 MB in 0.02 s (17339.4 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=6144
+[step     10] loss=3.6232 (ema 7.0642)  lr=6.61e-05  gnorm=30.161  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.5  data 0.6/0.2  fwd 587.7/389.1  bwd 860.5/1156.2  reduce 0.1/0.0  norm 102.3/3.6  apply 0.7/16.9  gather 0.0/0.0  sync 16.2/0.0
+[phase]   1568.7 of 1568.7 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved /tmp/h2dpin.Wixk/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 world=2 data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=0 phases=1 steps=12 log_every=10   # repeat
+[h2d] pin_h2d=0 — ids and CE targets travel by one blocking pageable cudaMemcpy per micro-batch, the path the pinned ring replaced
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[dp] !! both ranks share device 0 because the process sees 1 GPU. This host has one visible card, so this run is a plumbing test, not a two-GPU run: nvidia-smi will show one busy card holding two processes.
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-30028: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-30028: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] warm=1 over 277.5 MB in 0.01 s (20420.4 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=3.5590  vram 8.69 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 0.6/3.1  data 427.5/6.4  fwd 835.4/829.0  bwd 1866.0/2475.2  reduce 550.9/359.8  norm 7.5/7.4  apply 0.0/17.5  gather 478.9/461.6  sync 0.2/0.0
+[phase r1]   4167.0 of 4167.1 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 6.2 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (1037.3 ms)
+[phase r1]   counter wait 1009.9 ms/step over 742 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=3.5043 (ema 6.9400)  lr=1.26e-04  gnorm=27.904  2.94 kt/s  vram 8.69 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 561+489 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/4.4  data 428.7/6.7  fwd 829.8/823.2  bwd 1853.0/2480.1  reduce 571.7/362.1  norm 2.5/2.5  apply 0.7/18.4  gather 478.7/462.5  sync 1.5/0.0
+[phase]   4167.2 of 4167.3 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (1052.9 ms)
+[phase]   counter wait 1017.6 ms/step over 713 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /tmp/h2dpin.fo7P/sow-final.pt
+rc=0
+
+$ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 world=2 data=/home/wall/project/ai/son-of-wall/sow-ternary/data_pkg_math/math_add8m.bin data_warm=1 pin_h2d=1 phases=1 steps=12 log_every=10   # repeat
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[dp] !! both ranks share device 0 because the process sees 1 GPU. This host has one visible card, so this run is a plumbing test, not a two-GPU run: nvidia-smi will show one busy card holding two processes.
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 1/2 on /sow22-30299: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[ddp] rank 0/2 on /sow22-30299: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] warm=1 over 277.5 MB in 0.01 s (20658.7 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=12  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=3.5585  vram 8.69 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 0.6/3.0  data 0.9/6.8  fwd 1265.1/830.4  bwd 1868.6/2481.4  reduce 547.3/354.6  norm 7.3/7.3  apply 0.0/17.2  gather 478.6/461.4  sync 0.0/0.0
+[phase r1]   4168.4 of 4168.5 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 6.1 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (1033.2 ms)
+[phase r1]   counter wait 1005.9 ms/step over 745 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=3.5039 (ema 6.9400)  lr=1.26e-04  gnorm=27.795  2.94 kt/s  vram 8.69 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 566+489 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/4.6  data 1.1/6.6  fwd 1259.2/824.5  bwd 1856.4/2484.9  reduce 568.0/357.2  norm 2.5/2.5  apply 0.7/18.3  gather 478.6/462.5  sync 1.6/0.0
+[phase]   4168.7 of 4168.7 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (1049.1 ms)
+[phase]   counter wait 1013.2 ms/step over 716 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /tmp/h2dpin.dqBY/sow-final.pt
+rc=0
+
+
+########## đọc lại (các con số ở trên, không phải thì đoán) ##########
+#
+# CỘT `data` sập đúng như kỳ vọng, trên mọi nhánh:
+#   synthetic  world=1  data host 197,3 -> 0,7      world=2  data host 428,7 -> 1,2
+#   corpus     world=1  data host 197,8/198,3 -> 0,6/0,6   world=2  429,2/428,7 -> 0,9/1,1
+# và toàn bộ số đó dồn sang CỘT `fwd` host (synthetic w1: 384,5 -> 585,4; corpus w2: 830,2 -> 1258,3),
+# trong khi `fwd` GPU đứng yên (corpus w1 386,2 -> 388,2; w2 823,8 -> 824,5).
+#
+# BƯỚC thì không ngắn ra:
+#   corpus world=1  p0 1556,6 / 1560,9   p1 1565,2 / 1568,7   ->  nhỉnh hơn ~+0,5 %,
+#                 spread trong cùng một nhánh 4,3 / 3,5 ms, tức hiệu số chỉ gấp ~2 lần sàn
+#   corpus world=2  p0 4152,6 / 4167,2   p1 4176,4 / 4168,7   ->  +23,8 rồi -16,8 ms: DẤU KHÔNG ỔN ĐỊNH,
+#                 spread 14,6 / 7,7 ms, trung bình +0,3 % = không phân biệt được với 0
+#   kt/s corpus: w1 3,94/3,93 -> 3,92/3,91   w2 2,94/2,94 -> 2,93/2,94
+#
+# Vì sao cái chờ chuyển chỗ chứ không biến mất: hàng đợi vẫn phải cạn trước lần readback loss
+# (4 byte) ở cuối `fwd`, đường copy nào cũng vậy. Blocking memcpy thì cái chờ đó mang tên `data`,
+# async + event thì nó mang tên `fwd`. Trên một card mà GPU còn việc để làm, tổng là như nhau.
+#
+# Nên câu hỏi còn mở lúc viết log này là câu hỏi phần cứng, không phải câu hỏi code: trên 2x T4
+# world=2, cột host CỘNG LẠI = cả bước (runs/kaggle-datawarm-t4.log: 2668,6 of 2668,7) mà cột gpu
+# chỉ 1075,6 ms, tức card ngồi không ~60 % -- cái chờ ở đó sẽ không phải là chờ hàng đợi.
+#
+# TRẢ LỜI (log về 31/10: runs/kaggle-h2dpin-t4.log, leg 5f, p0/p1 cùng session trên đúng cặp T4).
+# Tiền đề 1075,6 ms sai vì CÁI THƯỚC chứ không vì MÁY. Cột gpu đó là của binary trước [slots]: một
+# event pair cho mỗi TÊN pha, nên ở accum=3 chỉ cửa sổ micro-batch cuối sống. Nhân ba theo accum thì
+# chính cửa sổ ấy đọc 2670,2 of 2668,7 = 100,06 % (probe_pf: 100,08 %) -- không có 60 % nào ngồi
+# không. Đo lại bằng binary đã sửa: data 320,7/0,2 -> 0,4/0,1, fwd host 634,9 -> 955,2 trong khi fwd
+# gpu 634,8 -> 634,0, cột gpu = 100,0 % của bước ở mọi window của cả hai nhánh, và bước pin_h2d=1
+# dài HƠN: trung bình bốn window 2850,7 -> 2869,8 ms (+0,7 %), recap 4,33 -> 4,20 kt/s.
+# Hai máy giống nhau. Cái chờ đổi cột, không đổi bước -- trên cả hai.

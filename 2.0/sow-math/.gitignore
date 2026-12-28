@@ -1,0 +1,19 @@
+# --- data & artifacts ---
+# The corpus is fetched on demand: `sow_math_data.py download|gen`.
+raw/
+data_pkg/*.bin
+
+# Kaggle runs / downloaded outputs / checkpoints
+out*/
+kernel_out*/
+*.pt
+*.pth
+cuda_src/
+torch_ext/
+
+# wandb local run dir
+wandb/
+
+# The repo-root .gitignore excludes *.jsonl everywhere; eval_data/ holds the small
+# hand-built test fixtures that sow_math_eval.py needs, so keep those.
+!eval_data/*.jsonl

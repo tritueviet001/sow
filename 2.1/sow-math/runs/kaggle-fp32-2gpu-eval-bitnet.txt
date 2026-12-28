@@ -1,0 +1,29 @@
+Kernel: https://www.kaggle.com/code/thongminhyeunu/sow-math-fp32-2gpu  (account 6, 2x T4, nproc=2)
+Cham: 2026-10-22, local RTX 3060. Weights: kernel_out_fp32_2gpu/sow-math-fp32-final.pth
+Train: 1 epoch = 17.759 buoc / 145.481.728 token / 559.4 min / avg 4.34 kt/s / 11.87 GB moi GPU
+       fp32 · nproc=2 · per-GPU micro_bsz=8 (batch toan cuc 8192) · grad_cp=False
+
+===== --bitnet =====
+[load] kernel_out_fp32_2gpu/sow-math-fp32-final.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] ternarized 72 backbone matrices + int8 activations | blocks.0.att.key: -1=33.9% 0=32.3% +1=33.9%
+
+=== exact-match 118/500 = 23.60% | 1637 gen tok in 197s (8.3 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 118/118 = 100.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+
+===== --fp32-eval =====
+[load] kernel_out_fp32_2gpu/sow-math-fp32-final.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] dense fp32 weights, no quantization (pass --bitnet for the post-hoc ternary probe)
+
+=== exact-match 0/500 = 0.00% | 9054 gen tok in 251s (36.0 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+
+Doc dung:
+- 118/500 = 23,60 % va in-range 118/118 = 100 % TRUNG KHOP tham chieu dense fp32 (2.0/sow-math) va
+  tham chieu ternary fp32 (sow-ternary-math8m). Loss 0,8859 so voi 0,885 cua tham chieu.
+  Nhanh fp16 truoc day: 0/500 sau CA BA epoch. Vay cau hoi dtype da duoc tra loi dut diem.
+- Ngoai +-999 van 0/382: model hoc THUOC BANG, khong hoc thuat toan cong — dung nhu ket luan cua 2.0.
+  Day la bai toan data (oversample so ngan / trai do dai / tron nhieu khuon), khong phai model.
+- --fp32-eval = 0/500 KHONG phai dau hieu hong: model train QAT ternary nen "model" la ban da ternary
+  hoa; master tho chi la tham so hoa tiem an (xem RUNS.md 8 va BENCH.md 3).

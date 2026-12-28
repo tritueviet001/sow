@@ -1,0 +1,32 @@
+Kernel: https://www.kaggle.com/code/vutuong123/sow-math-gpu-check  (account 3, machine-shape NvidiaTeslaT4)
+Chay: 2026-10-21. Muc dich: xac nhan so GPU ma Kaggle cap cho mot session T4, va kiem lai
+gia dinh bf16 (is_bf16_supported vs bf16_native) tren phan cung that.
+
+=== environment ===
+torch 2.11.0+cu128 | cuda 12.8 | is_available True
+device_count = 2
+gpu 0: Tesla T4 sm_75 15.6 GB | SMs=40
+gpu 1: Tesla T4 sm_75 15.6 GB | SMs=40
+CUDA_VISIBLE_DEVICES = None
+=== bf16 questions ===
+torch.cuda.is_bf16_supported()      = True
+trainer bf16_native() (major >= 8)  = False
+=== nvidia-smi -L ===
+GPU 0: Tesla T4 (UUID: GPU-9358b45b-b06d-23ff-32b0-c6de51fbea1d)
+GPU 1: Tesla T4 (UUID: GPU-dc0e36c1-3af8-2023-6c7b-5c2e51f0dc43)
+=== nvidia-smi summary ===
+index, name, memory.total [MiB], compute_cap
+0, Tesla T4, 15360 MiB, 7.5
+1, Tesla T4, 15360 MiB, 7.5
+=== bf16 matmul on each device ===
+gpu 0: bf16 matmul OK, sum=-5.571e+04
+gpu 1: bf16 matmul OK, sum=-5.293e+04
+=== done ===
+
+Doc dung:
+- device_count = 2 => MOT session Kaggle T4 la 2 GPU cung luc (khop tai lieu kaggle-cli: machine_shape
+  "NvidiaTeslaT4" = "GPU T4 x2"). Trainer hien chi dung GPU 0 => GPU 1 nam khong (RUNS.md 14.6, 16).
+- is_bf16_supported() = True nhung bf16_native() = False tren sm_75 => day la bf16 MO PHONG, dung cai
+  bay da khien run 2026-10-20 chay sai dtype (RUNS.md 14.2). Policy moi ep ve fp32 la dung.
+- bf16 matmul van chay duoc tren ca hai GPU (bang duong mo phong), nen do la ly do phai hoi compute
+  capability chu khong hoi torch.

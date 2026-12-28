@@ -1,0 +1,24 @@
+[load] kernel_out_epoch1/ckpt_latest.pt on cuda | 500 cases from ADD_base_test.jsonl
+[quant] ternarized 72 backbone matrices + int8 activations | blocks.0.att.key: -1=34.0% 0=31.9% +1=34.1%
+  50/500  exact=0/50 (0.0%)  18s
+  100/500  exact=0/100 (0.0%)  38s
+  150/500  exact=0/150 (0.0%)  57s
+  200/500  exact=0/200 (0.0%)  76s
+  250/500  exact=0/250 (0.0%)  95s
+  300/500  exact=0/300 (0.0%)  113s
+  350/500  exact=0/350 (0.0%)  131s
+  400/500  exact=0/400 (0.0%)  151s
+  450/500  exact=0/450 (0.0%)  168s
+  500/500  exact=0/500 (0.0%)  185s
+
+=== exact-match 0/500 = 0.00% | 500 gen tok in 185s (2.7 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred=''
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred=''
+  ✗ '723 + 909 = ?'  ref='1632'  pred=''
+  ✗ '-757 + -567 = ?'  ref='-1324'  pred=''
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred=''
+  ✗ '1636 - 603 = ?'  ref='1033'  pred=''
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred=''
+  ✗ '908 - -1727 = ?'  ref='2635'  pred=''

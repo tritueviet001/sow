@@ -1,0 +1,194 @@
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "do_bench": 0, "do_ckpt_equiv": 0, "do_dpcheck": 0, "do_eval": 1, "do_gradcheck": 0, "do_plan": 0, "do_train": 0, "eval_gpu": 1, "eval_limit": 500, "exit_tokens": 144953856, "head_size": 64, "lr_final": 6e-05, "lr_init": 0.0006, "n_embd": 768, "n_layer": 12, "out_dir": "/kaggle/working/run1", "save_every": 0, "seed": 42, "shm_mb": 0, "sm": 75, "train_accum": 3, "train_ctx_len": 1024, "train_grad_ckpt": 1, "train_micro_bsz": 2, "train_steps": 120, "vocab_size": 65536, "warmup_steps": 267, "world": 1}
+[setup] 33 files under /kaggle/working/sow22
+
+########## 0. the card ##########
+[15:46:41] $ nvcc --version | tail -2
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+[15:46:41] $ nvidia-smi -L
+GPU 0: Tesla T4 (UUID: GPU-f5ea6a7c-21db-a66a-5ab3-a70f535572e0)
+GPU 1: Tesla T4 (UUID: GPU-13392fb6-3963-fc07-c22b-135c9f266882)
+[15:46:41] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, Tesla T4, 15360 MiB
+1, Tesla T4, 15360 MiB
+[15:46:42] $ nproc; grep -c ^processor /proc/cpuinfo
+4
+4
+[15:46:42] $ free -g | head -2
+               total        used        free      shared  buff/cache   available
+Mem:              31           1          26           0           4          30
+[15:46:42] $ df -h /dev/shm | tail -1
+shm              14G     0   14G   0% /dev/shm
+
+########## 1. build for sm_75 ##########
+[15:46:42] $ make SM=75 -j2 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/wkv7.cu -o src/wkv7.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/model.cu -o src/model.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/adamw.cu -o src/adamw.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/muon.cu -o src/muon.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ddp.cu -o src/ddp.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/ddp.o src/data.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/ddp.o src/data.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+[15:47:01] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_75.cubin
+ELF file    2: sow_train.2.sm_75.cubin
+ELF file    3: sow_train.3.sm_75.cubin
+ELF file    4: sow_train.4.sm_75.cubin
+ELF file    5: sow_train.5.sm_75.cubin
+ELF file    6: sow_train.6.sm_75.cubin
+ELF file    7: sow_train.7.sm_75.cubin
+ELF file    8: sow_train.8.sm_75.cubin
+ELF file    9: sow_train.9.sm_75.cubin
+ELF file   10: sow_train.10.sm_75.cubin
+[build] SASS arches present: ['sm_75']
+[data] math_add8m.bin not under /kaggle/input. What IS there:
+    /kaggle/input/sow-math-22-t4-epoch/__output__.json
+    /kaggle/input/sow-math-22-t4-epoch/__results__.html
+    /kaggle/input/sow-math-22-t4-epoch/__script__.ipynb
+    /kaggle/input/sow-math-22-t4-epoch/__script__.py
+    /kaggle/input/sow-math-22-t4-epoch/custom.css
+    /kaggle/input/sow-math-22-t4-epoch/run1/ckpt_last.pt
+    /kaggle/input/sow-math-22-t4-epoch/run1/ckpt_prev.pt
+    /kaggle/input/sow-math-22-t4-epoch/run1/sow-final.pt
+    /kaggle/input/sow-math-22-t4-epoch/run1/train_log.csv
+    /kaggle/input/sow-math-22-t4-epoch/sow22/Makefile
+    /kaggle/input/sow-math-22-t4-epoch/sow22/README.md
+    /kaggle/input/sow-math-22-t4-epoch/sow22/build/gradcheck
+    /kaggle/input/sow-math-22-t4-epoch/sow22/build/sow_train
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/parity_ckpt.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/parity_grads.txt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/parity_hidden.bin
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/parity_loss.txt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/parity_x.bin
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/parity_y.bin
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/sow-final.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off/train_log.csv
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off2/sow-final.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_off2/train_log.csv
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/parity_ckpt.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/parity_grads.txt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/parity_hidden.bin
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/parity_loss.txt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/parity_x.bin
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/parity_y.bin
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/sow-final.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on/train_log.csv
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on2/sow-final.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_on2/train_log.csv
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_warm/ckpt_last.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_warm/sow-final.pt
+    /kaggle/input/sow-math-22-t4-epoch/sow22/out_ckp_warm/train_log.csv
+    /kaggle/input/sow-math-22-t4-epoch/sow22/scripts/kaggle_t4x2.sh
+    /kaggle/input/sow-math-22-t4-epoch/sow22/src/adamw.cu
+    /kaggle/input/sow-math-22-t4-epoch/sow22/src/adamw.h
+    /kaggle/input/sow-math-22-t4-epoch/sow22/src/adamw.o
+[data] -> synthetic tokens (plumbing/latency only)
+
+########## 2. VRAM budget the engine is asking for ##########
+[15:47:02] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 grad_ckpt=1
+
+=== sow-math 2.2 — plan ===
+model      : L=12  D=768  heads=12  head_size=64  V=65536  ffn=3072  ctx=1024  chunk=16  bitnet=1  grad_ckpt=1
+params     : 191084544  (~0.19 B)
+fp32 optim : master=0.71 GB  grads=0.71 GB  adam(m,v)=1.42 GB  => 2.85 GB static
+activation : ~1.69 GB (no checkpointing, bsz=2*ctx=1024, all L layers)  |  ~0.28 GB with grad-checkpoint  [lower bound; the CE chunk adds ~16 x [ce_chunk,V] fp32 buffers. Measured peaks in README.md]
+budget     : one T4 = ~14 GB usable, and it must hold static + ONE micro-batch graph.
+fp32-eager ceiling (states only): 1 GPU ~0.94 B param  |  2 GPU + ZeRO-1 ~1.25 B param (12 B/param per rank).
+4B needs 64 GB of state, 7B 112 GB vs 2xT4 ~28 GB  =>  4-7B INFEASIBLE in plain fp32 AdamW.
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [built]   world=2 data parallel + ZeRO-1        => 2 ranks over /dev/shm (no NCCL, no P2P),
+            half the Adam state per card (16 -> 12 B/param): -0.71 GB/rank measured on 2xT4.
+            Measured speed, though: 2.09 kt/s AGGREGATE vs 2.23 kt/s for one rank at the same
+            per-rank batch (runs/kaggle-dp1-t4x2.log) — DP buys memory and 2x tokens/step,
+            not wall clock, until the exchange overlaps backward.
+  [built]   opt=muon (Muon on the matrices)       => 8 B -> 4 B of state on the matrix part,
+            at 15 fp32 GEMMs per matrix per step. world=1 only; measured in README.md.
+  [missing] bucketed exchange overlapped with backward => the ~0.85 s/step beyond xchg
+  [missing] a data position that survives a resume: Dataset::sample() draws random windows
+            from an rng seeded at `seed` per process, so a resumed run replays the window
+            sequence of the segment it continues instead of carrying on.
+  [missing] int8/pack2 ternary master + quantised grads => the only way under 4 B/param
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 6. score it with 2.1's evaluator, on the SECOND T4 ##########
+[eval] weights mounted from a previous run: /kaggle/input/sow-math-22-t4-epoch/run1/sow-final.pt
+[15:47:12] $ python3 tools/sowc2pt.py /kaggle/input/sow-math-22-t4-epoch/run1/sow-final.pt /kaggle/working/sow-2.2.pth
+[sowc] ver=2  step=8800  tokens=54067200  n_layer=12  n_embd=768  head_size=64  vocab=65536  ctx=1024  chunk=16  ffn_ratio=4  bitnet=True
+[sowc] 402 tensors, 191,084,544 params
+[saved] /kaggle/working/sow-2.2.pth  (keys: model, cfg)
+
+===== eval --bitnet =====
+[15:47:33] $ CUDA_VISIBLE_DEVICES=1 /usr/bin/python3 /kaggle/working/sow22/eval/sow_math_eval.py --weights /kaggle/working/sow-2.2.pth --test /kaggle/working/sow22/eval/eval_data/ADD_base_test.jsonl --limit 500 --bitnet
+[load] /kaggle/working/sow-2.2.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] ternarized 72 backbone matrices + int8 activations | blocks.0.att.key: -1=24.6% 0=50.8% +1=24.6%
+  50/500  exact=2/50 (4.0%)  24s
+  100/500  exact=3/100 (3.0%)  49s
+  150/500  exact=5/150 (3.3%)  72s
+  200/500  exact=7/200 (3.5%)  95s
+  250/500  exact=8/250 (3.2%)  118s
+  300/500  exact=8/300 (2.7%)  141s
+  350/500  exact=9/350 (2.6%)  164s
+  400/500  exact=11/400 (2.8%)  187s
+  450/500  exact=12/450 (2.7%)  210s
+  500/500  exact=12/500 (2.4%)  233s
+
+=== exact-match 12/500 = 2.40% | 1616 gen tok in 233s (6.9 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 12/118 = 10.17%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred='-336'
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred='-289'
+  ✗ '723 + 909 = ?'  ref='1632'  pred='1630'
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred='75'
+  ✗ '1636 - 603 = ?'  ref='1033'  pred='-550'
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred='-111'
+  ✗ '908 - -1727 = ?'  ref='2635'  pred='11 18'
+  ✗ '1494 + 9 = ?'  ref='1503'  pred='18'
+  ✗ '356 - -1649 = ?'  ref='2005'  pred='399'
+  ✗ '1865 - 1294 = ?'  ref='571'  pred='45'
+
+===== eval --fp32-eval =====
+[15:51:32] $ CUDA_VISIBLE_DEVICES=1 /usr/bin/python3 /kaggle/working/sow22/eval/sow_math_eval.py --weights /kaggle/working/sow-2.2.pth --test /kaggle/working/sow22/eval/eval_data/ADD_base_test.jsonl --limit 500 --fp32-eval
+[load] /kaggle/working/sow-2.2.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] dense fp32 weights, no quantization (pass --bitnet for the post-hoc ternary probe)
+  50/500  exact=0/50 (0.0%)  29s
+  100/500  exact=0/100 (0.0%)  56s
+  150/500  exact=0/150 (0.0%)  83s
+  200/500  exact=0/200 (0.0%)  110s
+  250/500  exact=0/250 (0.0%)  136s
+  300/500  exact=0/300 (0.0%)  163s
+  350/500  exact=0/350 (0.0%)  191s
+  400/500  exact=0/400 (0.0%)  219s
+  450/500  exact=0/450 (0.0%)  245s
+  500/500  exact=0/500 (0.0%)  272s
+
+=== exact-match 0/500 = 0.00% | 8871 gen tok in 272s (32.6 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred='7212 = -11 -63 -490 =41 -63 - ? ? ? ? ? ? ? ? ?'
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred='6472\n\n -63 -490 =41 -63 - ? ? ? ? ? ? ? ? ? ? ?'
+  ✗ '723 + 909 = ?'  ref='1632'  pred='6169\n\n - ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ?'
+  ✗ '-757 + -567 = ?'  ref='-1324'  pred='6169\n\n -63 -490 =41 -63 - ? ? ? ? ? ? ? ? ? ? ?'
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred='-9 - ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ?'
+  ✗ '1636 - 603 = ?'  ref='1033'  pred='7212 = -11 -63 -490 =41 -63 - ? ? ? ? ? ? ? ? ?'
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred='-731 -63 -69 - ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ?'
+  ✗ '908 - -1727 = ?'  ref='2635'  pred='-9 - ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ? ?'
+  ✗ '1494 + 9 = ?'  ref='1503'  pred='759\n\n11 -\n\n =\n\n -63 -490 =41 -63 - ? ? ? ? ?'
+  ✗ '356 - -1649 = ?'  ref='2005'  pred='6367\n\n -75 -'
+
+########## 7. summary (measured on Tesla T4) ##########
+[done] 568 s on the card
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 1144190 bytes to __results__.html

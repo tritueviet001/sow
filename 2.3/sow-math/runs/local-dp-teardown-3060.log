@@ -1,0 +1,16 @@
+[refuse0] rank 0 refused its shard: rc=2 in 0.57 s (the code before this fix took 300 s)
+   | load_shard: bad header in out_dpt_r0/ckpt_last.pt.r0.swod
+   | [dp] rank 0: shard out_dpt_r0/ckpt_last.pt.r0.swod is not usable here
+   | [resume] rank 1 optimizer shard 10/10 slices from out_dpt_r0/ckpt_last.pt.r1.swod, adam_step=4
+   | [ddp] rank 1: rank 0 is gone (it exited -- its own message above says why). Not waiting 300 s for a peer that cannot arrive.
+[refuse1] rank 1 refused its shard: rc=2 in 0.45 s (the code before this fix took 300 s)
+   | [data] synthetic tokens (no corpus) — plumbing/latency only
+   | [data] sampler walked 4 windows forward (resume at step 4)
+   | [train] bsz=1 ctx=64 accum=1 steps=2  tok/step=128  (world=2: 2 ranks x per-rank batch)
+   | [ddp] rank 0: rank 1 is gone (it exited -- its own message above says why). Not waiting 300 s for a peer that cannot arrive.
+[sigkill] rank 1 (pid 35020) killed -9 while rank 0 was stepping: rc=2 in 0.26 s
+   | [dp] !! both ranks share device 0 because the process sees 1 GPU. This host has one visible card, so this run is a plumbing test, not a two-GPU run: nvidia-smi will show one busy card holding two processes.
+   | [build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+   | [ddp] rank 0: rank 1 is gone (it exited -- its own message above says why). Not waiting 300 s for a peer that cannot arrive.
+[clean] healthy world=2 resume: rc=0 in 0.6 s
+==== DP TEARDOWN PASS ====

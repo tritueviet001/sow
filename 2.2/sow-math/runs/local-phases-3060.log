@@ -1,0 +1,57 @@
+# sow-math 2.2 — phase decomposition of ONE world=2 step (phases=1) on ONE RTX 3060
+#
+# Máy: 1x RTX 3060 12 GB, CUDA 12.4, SM=86, hai rank CHUNG một card. Số kt/s vì thế không phải số
+# T4 — nhưng bảng phân tách thì có nghĩa, và nó trả lời đúng câu hỏi đang mở: "0,85 s/bước mà xchg
+# không giải thích được" nằm ở cột nào.
+#
+# Shape đúng bằng phép đo DP trên T4 (L12 D768 V65536, micro_bsz=4 ctx_len=512 grad_ckpt=1,
+# 4.096 token/bước toàn cục). warmup_steps=0.
+#
+# Lệnh:
+#   SHAPE="n_layer=12 n_embd=768 vocab_size=65536 head_size=64 chunk_len=16 ce_chunk=512 \
+#          ctx_len=512 micro_bsz=4 accum=1 grad_ckpt=1 seed=42 warmup_steps=0"
+#   ./build/sow_train $SHAPE world=2 phases=1 bench=1 bench_warm=5 steps=15 out_dir=out_ph_shape2
+#   ./build/sow_train $SHAPE world=2          bench=1 bench_warm=5 steps=15 out_dir=out_ph_shape2b
+#   ./build/sow_train $SHAPE        phases=1 bench=1 bench_warm=5 steps=15 out_dir=out_ph_shape1
+#   ./build/sow_train $SHAPE world=2 shm_mb=512 phases=1 bench=1 bench_warm=5 steps=15 out_dir=out_ph_shape512
+#
+########## ./build/sow_train $SHAPE world=2 phases=1 out_dir=out_ph_shape2 ##########
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[ddp] rank 0/2 on /sow22-10151: 32.0 MB pinned staging (4194304-element window x 23 iters), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-10151: 32.0 MB pinned staging (4194304-element window x 23 iters), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[train] bsz=4 ctx=512 accum=1 steps=20  tok/step=4096  (world=2: 2 ranks x per-rank batch)
+[bench] 5 warm + 15 timed  30.544 s  2.01 kt/s  2036.3 ms/step  loss~7.107  vram 8.72 GB  gnorm 38.515  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353,693+501 ms/step exchange reduce+gather (world=2)
+[bench] 5 warm + 15 timed  30.544 s  2.01 kt/s  2036.3 ms/step  loss~7.105  vram 8.72 GB  gnorm 38.515  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353,691+501 ms/step exchange reduce+gather (world=2)
+[phase] 15 steps  host/gpu ms per step |  zg 0.7/5.9  data 5.3/2.3  fwd 255.6/253.3  bwd 577.0/773.2  reduce 690.8/494.7  norm 3.9/3.8  apply 0.7/18.2  gather 502.3/484.7  sync 0.0/0.0
+[phase]   2036.3 of 2036.3 ms/step accounted = 100%, 0.0 ms unaccounted per step
+[phase]   barrier 111.1 ms/step over 93 waits = 5.5% of the step, 9.3% of the exchange+norm host time (1197.0 ms)
+[ckpt] saved out_ph_shape2/sow-final.pt
+
+########## ./build/sow_train $SHAPE world=2 out_ph_shape2b out_dir= ##########
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[ddp] rank 0/2 on /sow22-10287: 32.0 MB pinned staging (4194304-element window x 23 iters), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-10287: 32.0 MB pinned staging (4194304-element window x 23 iters), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[train] bsz=4 ctx=512 accum=1 steps=20  tok/step=4096  (world=2: 2 ranks x per-rank batch)
+[bench] 5 warm + 15 timed  30.614 s  2.01 kt/s  2040.9 ms/step  loss~7.098  vram 8.72 GB  gnorm 35.263  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353,692+501 ms/step exchange reduce+gather (world=2)
+[bench] 5 warm + 15 timed  30.614 s  2.01 kt/s  2040.9 ms/step  loss~7.101  vram 8.72 GB  gnorm 35.263  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353,694+501 ms/step exchange reduce+gather (world=2)
+[ckpt] saved /sow-final.pt
+
+########## ./build/sow_train $SHAPE phases=1 out_ph_shape1 out_dir= ##########
+[train] bsz=4 ctx=512 accum=1 steps=20  tok/step=2048
+[bench] 5 warm + 15 timed  7.603 s  4.04 kt/s  506.9 ms/step  loss~8.537  vram 5.07 GB  gnorm 17.213  graph 2.85 GB (peak 4.77)  buf 3353 hit 3353
+[phase] 15 steps  host/gpu ms per step |  zg 0.7/2.8  data 2.2/0.1  fwd 120.1/120.1  bwd 271.4/363.5  reduce 0.1/0.0  norm 95.6/3.6  apply 0.6/16.9  gather 0.0/0.0  sync 16.3/0.0
+[phase]   506.9 of 506.9 ms/step accounted = 100%, 0.0 ms unaccounted per step
+[ckpt] saved /sow-final.pt
+
+########## ./build/sow_train $SHAPE world=2 shm_mb=512 out_dir=phases=1 ##########
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[ddp] rank 1/2 on /sow22-10557: 32.0 MB pinned staging (4194304-element window x 23 iters), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[ddp] rank 0/2 on /sow22-10557: 32.0 MB pinned staging (4194304-element window x 23 iters), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[train] bsz=4 ctx=512 accum=1 steps=20  tok/step=4096  (world=2: 2 ranks x per-rank batch)
+[bench] 5 warm + 15 timed  30.687 s  2.00 kt/s  2045.8 ms/step  loss~7.103  vram 8.72 GB  gnorm 30.895  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353,697+503 ms/step exchange reduce+gather (world=2)
+[bench] 5 warm + 15 timed  30.687 s  2.00 kt/s  2045.8 ms/step  loss~7.100  vram 8.72 GB  gnorm 30.895  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353,694+503 ms/step exchange reduce+gather (world=2)
+[ckpt] saved phases=1/sow-final.pt
+

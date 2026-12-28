@@ -1,0 +1,11 @@
+[load] kernel_out_epoch1/ckpt_latest.pt on cuda | 40 cases from ADD_base_test.jsonl
+[quant] dense fp32 weights, no quantization (pass --bitnet for the post-hoc ternary probe)
+  40/40  exact=0/40 (0.0%)  23s
+
+=== exact-match 0/40 = 0.00% | 960 gen tok in 23s (41.0 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/11 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/29 = 0.00%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '723 + 909 = ?'  ref='1632'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '-757 + -567 = ?'  ref='-1324'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'

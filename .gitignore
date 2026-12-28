@@ -1,0 +1,24 @@
+# Editor / OS
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Agent tooling
+.commandcode/
+.qoder/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Data / outputs
+*.parquet
+*.jsonl
+scratch/
+
+# cargo build tree for the vendored json2bin (~166MB)
+json2bin/target/

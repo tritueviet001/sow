@@ -1,0 +1,146 @@
+# sow-math 2.2 — data-parallel (world=2) + ZeRO-1 rehearsal on ONE RTX 3060
+#
+# Máy: 1x RTX 3060 12 GB, CUDA 12.4, SM=86. Đây KHÔNG phải máy đích — nó là bản diễn tập
+# generated kernel (scripts/kaggle_push.py --dry-run) để bắt lỗi bundle trước khi đốt quota
+# Kaggle. Hai rank chạy trên CÙNG một card nên số kt/s không dùng được: compute contention +
+# PCIe dùng chung. Cái ta cần ở đây là (a) gate dpcheck xanh, (b) layout/ZeRO-1/resume chạy được.
+#
+# Xảy ra sau đó: lần push đầu tiên lên T4 chết ở build với `identifier "sched_yield" is undefined`
+# — xem README mục "Bốn bug mà chỉ Kaggle bắt được". Bản này đã có #include <sched.h>.
+#
+# Lệnh sinh + chạy:
+#   python3 scripts/kaggle_push.py --dry-run -o /tmp/dp_kernel2.py --set sm=86 --set world=2 \
+#       --set do_dpcheck=1 --set do_train=1 --set do_bench=0 --set do_eval=0 \
+#       --set train_micro_bsz=4 --set train_ctx_len=512 --set train_accum=1 --set train_steps=20 \
+#       --set save_every=10 --set exit_tokens=0 --set out_dir=/tmp/sow22_dp/run1
+#   SOW22_WORK=/tmp/sow22_dp CUDA_VISIBLE_DEVICES=0 python3 /tmp/dp_kernel2.py
+#
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "do_bench": 0, "do_ckpt_equiv": 0, "do_dpcheck": 1, "do_eval": 0, "do_gradcheck": 0, "do_plan": 0, "do_train": 1, "eval_gpu": 1, "eval_limit": 60, "exit_tokens": 0, "head_size": 64, "lr_final": 6e-05, "lr_init": 0.0006, "n_embd": 768, "n_layer": 12, "out_dir": "/tmp/sow22_dp/run1", "save_every": 10, "seed": 42, "shm_mb": 0, "sm": 86, "train_accum": 1, "train_ctx_len": 512, "train_grad_ckpt": 1, "train_micro_bsz": 4, "train_steps": 20, "vocab_size": 65536, "warmup_steps": 267, "world": 2}
+[setup] 22 files under /tmp/sow22_dp
+
+########## 0. the card ##########
+[16:36:36] $ nvcc --version | tail -2
+Cuda compilation tools, release 12.4, V12.4.131
+Build cuda_12.4.r12.4/compiler.34097967_0
+[16:36:36] $ nvidia-smi -L
+GPU 0: NVIDIA GeForce RTX 3060 (UUID: GPU-a988af9b-2d2c-1c68-3d8c-0405b7b6633d)
+[16:36:36] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, NVIDIA GeForce RTX 3060, 12288 MiB
+
+########## 1. build for sm_75 ##########
+[16:36:36] $ make SM=86 -j2 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc -c src/wkv7.cu -o src/wkv7.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc -c src/model.cu -o src/model.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc -c src/adamw.cu -o src/adamw.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc -c src/ddp.cu -o src/ddp.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/ddp.o src/data.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_86,code=sm_86 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/ddp.o src/data.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+[16:36:51] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_86.cubin
+ELF file    2: sow_train.2.sm_86.cubin
+ELF file    3: sow_train.3.sm_86.cubin
+ELF file    4: sow_train.4.sm_86.cubin
+ELF file    5: sow_train.5.sm_86.cubin
+ELF file    6: sow_train.6.sm_86.cubin
+ELF file    7: sow_train.7.sm_86.cubin
+ELF file    8: sow_train.8.sm_86.cubin
+ELF file    9: sow_train.9.sm_86.cubin
+[build] SASS arches present: ['sm_86']
+[data] math_add8m.bin not under /kaggle/input. What IS there:
+[data] -> synthetic tokens (plumbing/latency only)
+
+########## 2. VRAM budget the engine is asking for ##########
+[16:36:51] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=512 micro_bsz=4 grad_ckpt=1
+
+=== sow-math 2.2 — plan ===
+model      : L=12  D=768  heads=12  head_size=64  V=65536  ffn=3072  ctx=512  chunk=16  bitnet=1  grad_ckpt=1
+params     : 191084544  (~0.19 B)
+fp32 optim : master=0.71 GB  grads=0.71 GB  adam(m,v)=1.42 GB  => 2.85 GB static
+activation : ~1.69 GB (no checkpointing, bsz=4*ctx=512, all L layers)  |  ~0.28 GB with grad-checkpoint  [lower bound; the CE chunk adds ~16 x [ce_chunk,V] fp32 buffers. Measured peaks in README.md]
+budget     : one T4 = ~14 GB usable, and it must hold static + ONE micro-batch graph.
+fp32-eager ceiling (states only): 1 GPU ~0.94 B param  |  2 GPU + ZeRO-1 ~1.25 B param (12 B/param per rank).
+4B needs 64 GB of state, 7B 112 GB vs 2xT4 ~28 GB  =>  4-7B INFEASIBLE in plain fp32 AdamW.
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [built]   world=2 data parallel + ZeRO-1        => 2 ranks over /dev/shm (no NCCL, no P2P),
+            half the Adam state per card (16 -> 12 B/param) and half the gradient exchange;
+            per-rank rate is unchanged by construction, the win is the memory and the 2x tokens/step.
+  [missing] int8/pack2 ternary master + quantised grads => the only way under 4 B/param
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 3c. data-parallel equivalence gate ON T4 (world=2 vs world=1) ##########
+[16:36:55] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=1 out_dir=/tmp/sow22_dp/dp_ref
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[dpcheck] rank 0 wrote /tmp/sow22_dp/dp_ref/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  0.88 kt/s  vram 0.17 GB  graph 0.01 GB (peak 0.03)  buf 492 hit 492
+[dpcheck] rank 0 wrote /tmp/sow22_dp/dp_ref/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /tmp/sow22_dp/dp_ref/sow-final.pt
+[16:36:56] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=1 out_dir=/tmp/sow22_dp/dp_ref2
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[dpcheck] rank 0 wrote /tmp/sow22_dp/dp_ref2/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  0.88 kt/s  vram 0.17 GB  graph 0.01 GB (peak 0.03)  buf 492 hit 492
+[dpcheck] rank 0 wrote /tmp/sow22_dp/dp_ref2/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /tmp/sow22_dp/dp_ref2/sow-final.pt
+[16:36:56] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2 out_dir=/tmp/sow22_dp/dp_2rank
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-167614: 2.8 MB pinned staging (371712-element window x 1 iters), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-167614: 2.8 MB pinned staging (371712-element window x 1 iters), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[dpcheck] rank 1 wrote /tmp/sow22_dp/dp_2rank/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /tmp/sow22_dp/dp_2rank/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+        [r1] step      1 loss=6.9629  vram 0.35 GB
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  1.54 kt/s  vram 0.35 GB  graph 0.01 GB (peak 0.02)  buf 495 hit 495  xchg 5 ms
+[dpcheck] rank 1 wrote /tmp/sow22_dp/dp_2rank/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /tmp/sow22_dp/dp_2rank/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /tmp/sow22_dp/dp_2rank/sow-final.pt
+[16:36:57] $ python3 scripts/dpcheck.py /tmp/sow22_dp/dp_ref /tmp/sow22_dp/dp_2rank --noise /tmp/sow22_dp/dp_ref2
+[ok  ] grads   (flat, post-reduce): n=742,656  max|d|=1.788e-07  max rel=3.500e-05  mean|d|=6.006e-12  (run-to-run floor 2.384e-07, limit 4x = 1.000e-06)
+[ok  ] weights (flat, after steps): n=742,656  max|d|=1.364e-12  max rel=2.274e-07  mean|d|=6.123e-17
+
+world=2 matches world=1
+
+########## 5. short real training run (both T4, world=2) ##########
+[16:36:57] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=512 micro_bsz=4 accum=1 grad_ckpt=1 world=2 out_dir=/tmp/sow22_dp/run1 steps=20 save_every=10 log_every=10 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=0
+[dp] world=2 on 1 GPU(s): rank 0 -> device 0, rank 1 -> device 0
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-167646: 32.0 MB pinned staging (4194304-element window x 23 iters), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-167646: 32.0 MB pinned staging (4194304-element window x 23 iters), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=4 ctx=512 accum=1 steps=20  tok/step=4096  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=7.7495  vram 8.72 GB
+[step     10] loss=7.7376 (ema 10.1136)  lr=4.60e-05  gnorm=109.001  1.98 kt/s  vram 8.72 GB  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353  xchg 699 ms
+[ckpt] saved /tmp/sow22_dp/run1/ckpt_last.pt + /tmp/sow22_dp/run1/ckpt_last.pt.r{0,1}.swod
+        [r1] step     20 loss=4.0187  vram 8.72 GB
+[step     20] loss=4.1166 (ema 6.9827)  lr=9.05e-05  gnorm=73.552  1.98 kt/s  vram 8.72 GB  graph 2.14 GB (peak 4.06)  buf 3353 hit 3353  xchg 701 ms
+[ckpt] saved /tmp/sow22_dp/run1/ckpt_last.pt + /tmp/sow22_dp/run1/ckpt_last.pt.r{0,1}.swod
+[ckpt] saved /tmp/sow22_dp/run1/sow-final.pt
+[16:37:47] $ tail -3 /tmp/sow22_dp/run1/train_log.csv; ls -l /tmp/sow22_dp/run1
+step,loss,lr,kt_s,tokens,vram_gb,elapsed_min
+10,7.737631,4.604e-05,1.983,40960,8.718,0.344
+20,4.116567,9.054e-05,1.980,81920,8.718,0.704
+total 3304714
+-rw-rw-r-- 1 wall wall 764353415 Oct 25 16:37 ckpt_last.pt
+-rw-rw-r-- 1 wall wall 764353452 Oct 25 16:37 ckpt_last.pt.r0.swod
+-rw-rw-r-- 1 wall wall 764338345 Oct 25 16:37 ckpt_last.pt.r1.swod
+-rw-rw-r-- 1 wall wall 764353415 Oct 25 16:37 ckpt_prev.pt
+-rw-rw-r-- 1 wall wall 764353415 Oct 25 16:37 sow-final.pt
+-rw-rw-r-- 1 wall wall       137 Oct 25 16:37 train_log.csv
+
+########## 7. summary (measured on Tesla T4) ##########
+[done] 70 s on the card

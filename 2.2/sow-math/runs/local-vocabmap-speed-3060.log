@@ -1,0 +1,71 @@
+# vocab_map — giá TỐC ĐỘ của shape deploy V221, đo trên máy dev 1x RTX 3060 (sm=86), 2026-11-03.
+# Cùng shape, cùng seed, cùng corpus, chỉ đổi BẢNG TỪ: vocab_size=65536 (id nguyên ven, mọi run 2.2 tới giờ)
+# so với vocab_map=<2.1 vocab_map.npz> => compact 65536 -> 221, 90.760.704 param.
+# L=12 D=768 head_size=64 chunk=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10.
+# Chạy TỪNG nhánh một (một card), kt/s in ở dòng bước 10 và 20; peak = live cao nhất, graph = state tĩnh.
+
+================ 1x1024 ckpt=0 ================
+--- V=65536   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=1 ctx_len=1024 grad_ckpt=0 vocab_size=65536 out_dir=out_speed
+    [build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+    [step     10] loss=3.8854 (ema 7.3175)  lr=2.60e-05  gnorm=99.752  3.96 kt/s  vram 10.76 GB  graph 2.85 GB (peak 10.31)  buf 2503 hit 2503
+    [step     20] loss=3.4905 (ema 4.9261)  lr=4.83e-05  gnorm=37.298  3.96 kt/s  vram 10.76 GB  graph 2.85 GB (peak 10.31)  buf 2503 hit 2503
+--- V=221 (map)   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=1 ctx_len=1024 grad_ckpt=0 vocab_map=../../2.1/sow-math/data_pkg/vocab_map.npz out_dir=out_speed
+    [build] L=12 D=768 V=221 ... 90760704 params (90.76 M)
+    [step     10] loss=1.9993 (ema 3.4769)  lr=2.60e-05  gnorm=91.845  5.44 kt/s  vram 8.51 GB  graph 1.35 GB (peak 8.06)  buf 2503 hit 2503
+    [step     20] loss=1.8982 (ema 2.4746)  lr=4.83e-05  gnorm=43.814  5.44 kt/s  vram 8.51 GB  graph 1.35 GB (peak 8.06)  buf 2503 hit 2503
+
+================ 1x1024 ckpt=1 ================
+--- V=65536   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=1 ctx_len=1024 grad_ckpt=1 vocab_size=65536 out_dir=out_speed
+    [build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+    [step     10] loss=3.8853 (ema 7.3174)  lr=2.60e-05  gnorm=99.714  3.22 kt/s  vram 4.42 GB  graph 2.85 GB (peak 4.21)  buf 3353 hit 3353
+    [step     20] loss=3.4905 (ema 4.9261)  lr=4.83e-05  gnorm=37.290  3.20 kt/s  vram 4.42 GB  graph 2.85 GB (peak 4.21)  buf 3353 hit 3353
+--- V=221 (map)   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=1 ctx_len=1024 grad_ckpt=1 vocab_map=../../2.1/sow-math/data_pkg/vocab_map.npz out_dir=out_speed
+    [build] L=12 D=768 V=221 ... 90760704 params (90.76 M)
+    [step     10] loss=2.0158 (ema 3.4844)  lr=2.60e-05  gnorm=95.570  4.15 kt/s  vram 2.20 GB  graph 1.35 GB (peak 2.01)  buf 3353 hit 3353
+    [step     20] loss=1.8594 (ema 2.4818)  lr=4.83e-05  gnorm=44.093  4.13 kt/s  vram 2.20 GB  graph 1.35 GB (peak 2.01)  buf 3353 hit 3353
+
+================ 2x1024 ckpt=1 ================
+--- V=65536   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=2 ctx_len=1024 grad_ckpt=1 vocab_size=65536 out_dir=out_speed
+    [build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+    [step     10] loss=3.8607 (ema 7.2950)  lr=2.60e-05  gnorm=77.685  3.85 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 3353 hit 3353
+    [step     20] loss=3.4745 (ema 4.8778)  lr=4.83e-05  gnorm=25.719  3.84 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 3353 hit 3353
+--- V=221 (map)   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=2 ctx_len=1024 grad_ckpt=1 vocab_map=../../2.1/sow-math/data_pkg/vocab_map.npz out_dir=out_speed
+    [build] L=12 D=768 V=221 ... 90760704 params (90.76 M)
+    [step     10] loss=2.0450 (ema 3.4670)  lr=2.60e-05  gnorm=82.824  5.03 kt/s  vram 2.89 GB  graph 1.35 GB (peak 2.61)  buf 3353 hit 3353
+    [step     20] loss=1.8913 (ema 2.4517)  lr=4.83e-05  gnorm=28.293  5.02 kt/s  vram 2.89 GB  graph 1.35 GB (peak 2.61)  buf 3353 hit 3353
+
+================ 2x1024 ckpt=0 ================
+--- V=65536   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=2 ctx_len=1024 grad_ckpt=0 vocab_size=65536 out_dir=out_speed
+    [build] L=12 D=768 V=65536 ...[cuda] alloc 0.006 GB failed (out of memory): asking 0.006 GB, device free 0.003 / 11.631 GB
+--- V=221 (map)   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=2 ctx_len=1024 grad_ckpt=0 vocab_map=../../2.1/sow-math/data_pkg/vocab_map.npz out_dir=out_speed
+    [build] L=12 D=768 V=221 ...[cuda] alloc 0.006 GB failed (out of memory): asking 0.006 GB, device free 0.003 / 11.631 GB
+
+================ 4x1024 ckpt=1 ================
+--- V=65536   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=4 ctx_len=1024 grad_ckpt=1 vocab_size=65536 out_dir=out_speed
+    [build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+    [step     10] loss=3.8058 (ema 7.2656)  lr=2.60e-05  gnorm=62.584  4.25 kt/s  vram 6.70 GB  graph 2.85 GB (peak 5.89)  buf 3353 hit 3353
+    [step     20] loss=3.4599 (ema 4.8480)  lr=4.83e-05  gnorm=21.251  4.23 kt/s  vram 6.70 GB  graph 2.85 GB (peak 5.89)  buf 3353 hit 3353
+--- V=221 (map)   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=4 ctx_len=1024 grad_ckpt=1 vocab_map=../../2.1/sow-math/data_pkg/vocab_map.npz out_dir=out_speed
+    [build] L=12 D=768 V=221 ... 90760704 params (90.76 M)
+    [step     10] loss=1.9764 (ema 3.4487)  lr=2.60e-05  gnorm=62.725  5.61 kt/s  vram 4.48 GB  graph 1.35 GB (peak 3.81)  buf 3353 hit 3353
+    [step     20] loss=1.8786 (ema 2.4373)  lr=4.83e-05  gnorm=27.126  5.61 kt/s  vram 4.48 GB  graph 1.35 GB (peak 3.81)  buf 3353 hit 3353
+
+================ 4x1024 ckpt=0 ================
+--- V=65536   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=4 ctx_len=1024 grad_ckpt=0 vocab_size=65536 out_dir=out_speed
+    [build] L=12 D=768 V=65536 ...[cuda] alloc 0.012 GB failed (out of memory): asking 0.012 GB, device free 0.003 / 11.631 GB
+--- V=221 (map)   $ ./build/sow_train n_layer=12 n_embd=768 head_size=64 chunk_len=16 ce_chunk=512 accum=1 seed=42 data_warm=1 steps=20 log_every=10 data=../../2.0/sow-math/data_pkg/math_add8m.bin micro_bsz=4 ctx_len=1024 grad_ckpt=0 vocab_map=../../2.1/sow-math/data_pkg/vocab_map.npz out_dir=out_speed
+    [build] L=12 D=768 V=221 ...[cuda] alloc 0.012 GB failed (out of memory): asking 0.012 GB, device free 0.011 / 11.631 GB
+
+================ TÓM TẮT (kt/s dòng bước 20, peak GB) ================
+# Cột "GB" cua engine chia 1073741824 nen thuc chat la GiB; doi o day gi nguyên cach in cua [step].
+#  shape            V=65536            V=221            delta
+#  1024 tok ckpt0   3.96 / 10.31       5.44 /  8.06     +37 % / -2.25 GB
+#  1024 tok ckpt1   3.20 /  4.21       4.13 /  2.01     +29 % / -2.20 GB
+#  2048 tok ckpt1   3.84 /  4.77       5.02 /  2.61     +31 % / -2.16 GB   (533 -> 408 ms/step)
+#  4096 tok ckpt1   4.23 /  5.89       5.61 /  3.81     +32 % / -2.08 GB   (968 -> 730 ms/step)
+#  2048 tok ckpt0   OOM                OOM              tran ckpt=0 KHONG nhich: activation, khong phai vocab
+#  4096 tok ckpt0   OOM                OOM
+# graph (state tinh): 2.85 -> 1.35 GB = dung 16 B x 100.323.840 param bo di (2*dV*C = 2*65315*768,
+#   100.323.840 = 191.084.544 - 90.760.704).
+# Mot epoch tron 145.479.034 token o V=221 tren may nay: 145479.034/5.02 = 28.980 s = ~8,1 h MOT card.
+# Chua do tren T4: ti 0.59x cua cap card do o shape cu khong tu suy sang shape moi.

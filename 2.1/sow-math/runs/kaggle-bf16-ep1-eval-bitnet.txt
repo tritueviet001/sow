@@ -1,0 +1,27 @@
+Chấm checkpoint run T4 1 epoch (sow-math-fp32-epoch1, session 1) — 2026-10-21, local RTX 3060.
+Weights: kernel_out_fp32_epoch1/sow-math-bf16-final.pth  (step 10.638 / 65.359.872 token = 44,9 % epoch)
+Run: use_fused=False · head_bf16=False · grad_cp=True · micro_bsz=12 · T4 sm_75 · torch 2.11.0+cu128
+     resolved dtype = bf16 (bf16_supported=True, sm_75) -- tức arm "fp32" thực chất là bf16.
+
+===== --bitnet =====
+[load] kernel_out_fp32_epoch1/sow-math-bf16-final.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] ternarized 72 backbone matrices + int8 activations | blocks.0.att.key: -1=33.2% 0=33.6% +1=33.2%
+
+=== exact-match 103/500 = 20.60% | 1669 gen tok in 201s (8.3 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 103/118 = 87.29%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+
+===== --fp32-eval =====
+[load] kernel_out_fp32_epoch1/sow-math-bf16-final.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] dense fp32 weights, no quantization (pass --bitnet for the post-hoc ternary probe)
+
+=== exact-match 0/500 = 0.00% | 5717 gen tok in 199s (28.8 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+
+Đọc đúng:
+- 20,60 % tổng / 87,29 % in-range ở 44,9 % epoch => đang đúng đà về ~23,6 % (tham chiếu dense 2.0/sow-math
+  sau 1 epoch đầy đủ: 118/500, in-range 118/118). Nhánh fp16 trước đây: 0/500 sau CẢ 3 epoch.
+- --fp32-eval = 0/500 KHÔNG phải dấu hiệu hỏng: model được train QAT ternary nên "model" là bản đã ternary
+  hoá; master thô chỉ là tham số hoá tiềm ẩn (mỗi phần tử lệch bản ternary tới nửa bước lượng tử, mà
+  mean|w| nhỏ nên bước đó lớn tương đối). Đọc kết quả ternary-trained qua --fp32-eval là đọc sai đối tượng.

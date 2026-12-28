@@ -1,0 +1,94 @@
+# sow-math 2.2 — leg 5e: `opt=muon` trên 2× T4 thật, ai cầm Newton-Schulz, và cái giá mà §B đoán sai
+#
+# Máy: Kaggle, 2× Tesla T4 (15.360 MiB mỗi card), CUDA 12.8, sm_75, 4 CPU, 31 GB RAM, /dev/shm 14 GB.
+# CHÚ Ý CẶP CARD: UUID ở đây là GPU-1abb4f06 / GPU-e7146ea8 — cặp THỨ NĂM (`phases-t4x2` 35790b28/bc3f34e7,
+# `datawarm-t4` f1dda5f9/a3f61e43, `overlap-t4` fab9f64c/91a0cfaa, `dpres-t4` 2067d419/a46c0b87). Số
+# absolute vì thế không so từng ms với log nào; chỉ cấu trúc và các hệ số 1,85×/1,90×/2,06× là so được.
+# Run: kernel `sow-math-22-muon-dp-t4`, ref `tritueviet/sow-math-22-muon-dp-t4`, 29/10/2026,
+#   723 s trên card (17:14:37 -> 17:26:40, gồm build sm_75).
+# Lệnh:
+#   python3 scripts/kaggle_push.py --account 1 --slug sow-math-22-muon-dp-t4 \
+#     --dataset tritueviet/sow-math-add8m-data \
+#     --set world=2 --set phases=1 --set mucut=1 --set mucut_steps=40 \
+#     --set do_gradcheck=0 --set do_ckpt_equiv=0 --set do_bench=0 --set do_train=0 --set do_eval=0
+#   (do_plan=1 và do_dpcheck=1 giữ nguyên: engine source đã đổi — `zero_cut=` mới trong `src/ddp.cu`.)
+# Shape: L12 D768 V65536 = 191.084.544 param, `micro_bsz=2 ctx_len=1024 accum=3 grad_ckpt=1`
+#   = 6.144 token/rank·bước (world=2: 12.288 token/bước), corpus thật 277,5 MB trên `/kaggle/input`,
+#   `data_warm=1` (arm đầu 1,75 s = 158,3 MB/s vì page cache còn lạnh, bốn arm sau 0,03 s = ~9 GB/s),
+#   `overlap=0` cho CẢ NĂM nhánh — xem "vì sao lockstep" ở dưới.
+# Knob mới được đo: `zero_cut=ns` = đặt điểm cắt ZeRO-1 lên RANH GIỚI MA TRẬN sao cho chi phí
+#   Newton-Schulz (`min²·max`) chia đôi, thay vì chia đôi SỐ BYTE. ở shape deploy midpoint để 72/72
+#   ma trận cho rank 0 (`[opt] Muon: … this rank runs 72 of them`), vì `emb.`+`head.` là đuôi của
+#   checkpoint order và Muon không lấy chúng.
+#
+# BẢNG A — năm nhánh, cửa sổ `[phase]` CUỐI của mỗi nhánh (steps 31–40), host/gpu ms mỗi bước.
+#   `ms/bước` là tổng của rank in ra dòng đó; hai rank của một nhánh world=2 có tổng BẰNG NHAU vì
+#   lockstep (`overlap=0`, một barrier mỗi bước).
+#   nhánh  opt/cut              tok/bước  ms/bước    apply r0        apply r1        reduce r0/r1     gather r0/r1      kt/s@40  vram r0/r1
+#   w1m    muon, MỘT rank        6.144     3.418,6    292,4/587,8     —               0,1/0,0          1,0/0,0           1,76     4,74 GB
+#   x0m    muon, midpoint       12.288     3.674,0    277,7/577,5     0,0/10,8        284,7/554,5      418,1/697,3       3,34     4,07/4,34
+#   xns    muon, `zero_cut=ns`  12.288     3.391,6      5,9/280,3     5,7/274,8       288,8/418,7      394,7/394,7       3,63     3,85/4,60
+#   x0a    adamw, midpoint      12.288     3.143,7      1,3/11,7      0,0/10,8        301,8/389,7      144,2/147,1       3,91     4,35/4,34
+#   w1a    adamw, MỘT rank       6.144     2.892,1      1,2/22,5      —               0,1/0,0          0,0/0,0           2,11     5,05 GB
+#   `accounted` = 100 % trên mọi rank của mọi nhánh (3.391,6 của 3.391,7 …), `barrier` ≤ 4,9 ms/bước,
+#   `sync` chỉ có ở hai nhánh world=1 (294,4 ms ở w1m, 21,3 ms ở w1a), `norm` 167,9 host ở w1m vs 3,8–6,4 ở bốn nhánh kia.
+#
+# BẢNG B — đọc theo từng câu hỏi.
+#   (1) `zero_cut=ns` CÓ chia đôi Newton-Schulz trên card thật: `apply` gpu của rank 0 577,5 → **280,3**,
+#       của rank 1 10,8 → **274,8**. Tổng hai rank 555,1 vs 588,3 của nhánh midpoint = **−5,6 %**: số học
+#       được DỜI, không được tạo ra. `xchg` in ở dòng bước giảm 284+416 → 289+392.
+#   (2) Cái knob mua **+8,7 % kt/s** (3,34 → 3,63), tức một bước 12.288 token rẻ đi **282,4 ms** (−7,7 %).
+#   (3) Cái giá mà §B dự đoán — hai nửa lệch 45,2 M vs 145,9 M nên rank 0 đẩy **145.876.992** phần tử
+#       mỗi pha thay vì 95.542.272, 23 → **35** window step, 364 → **556 MB** crossing mỗi rank mỗi pha —
+#       **không hiện ra bằng thời gian**. Tổng host của `reduce`+`gather` trên cả hai rank còn GIẢM:
+#       1.954,6 ms (x0m) → **1.496,9 ms** (xns), tức −23 % trong khi byte tăng 1,53×. Lý do: ở `ring=1`
+#       hai cột đó đo **CỬA SỔ CHỜ**, không đo chép. Ở midpoint rank 1 cầm **0** ma trận nên card của nó
+#       nhàn và 1.251,8 ms "exchange" của nó phần lớn là chờ rank 0 làm xong 577 ms NS; ở `ns` rank 1
+#       nhận 274,8 ms NS thật và trả lại 438,4 ms chờ (reduce −135,8, gather −302,6). **Bảng đó là câu
+#       trả lời thật của ô này: chia NS không mua tốc độ bằng cách làm exchange nhanh hơn, nó mua bằng
+#       cách cho cái card đang ngồi không việc để làm.**
+#   (4) Giá của Muon, đo bằng cùng một cái thước ở cả hai world:
+#       một rank: 1,76 vs 2,11 = **−16,6 %**;  hai rank với cut cân bằng NS: 3,63 vs 3,91 = **−7,1 %**.
+#       Hai card thu hồi ~9,5 trong 16,6 điểm phạt — và thu hồi bằng cách CHIA số học NS cho hai máy,
+#       không bằng cách giấu nó đi: không một kernel nào chạy nhanh hơn ở `xns`, chỉ có 72 ma trận giờ
+#       nằm 36/36 thay vì 72/0.
+#   (5) So với sàn của CHÍNH nó (`w1m` = một rank, cùng đúng shape per-rank): xns = 3,63/1,76 =
+#       **2,06×**, x0m = 3,34/1,76 = **1,90×**, và cặp adamw `x0a`/`w1a` = 3,91/2,11 = **1,85×** — lặp lại
+#       1,84× (`kaggle-dpres-t4`) và 1,85× (`kaggle-overlap-t4`) trên cặp card THỨ NĂM, nên hệ số đó là
+#       của engine chứ không của phần cứng may rủi. Lưu ý 2,06× KHÔNG phải DP siêu tuyến tính: nhánh
+#       một rank còn tự trả `norm` 167,9 + `sync` 294,4 = **462,3 ms** mà ZeRO-1 chia đôi (ở world=2 hai
+#       cột đó là 3,8 và 0,0). Bỏ 462 ms đó đi thì phần "chia NS" còn lại đúng cái +8,7 % ở mục (2).
+#   (6) Chi phí tuyệt đối của NS trên T4: 72 ma trận = **587,8 ms gpu/bước** (nhánh w1m, một card, không
+#       tranh chấp). §B ghi 293 ms/bước trên 3060 ⇒ T4/3060 ≈ **2,0×** cho đúng phép nhân fp32 đó, gấp đôi
+#       cái tỉ lệ 0,59× của kt/s tổng hợp — vì lưới kt/s trộn compute tensor (T4 chậm hơn ~2×) với memory
+#       traffic (T4 chỉ chậm hơn ~1,2×, và 15 GEMM của NS là chỗ T4 đau nhất).
+#   (7) VRAM đi theo quyền sở hữu, không đi theo nửa vector: `ns` để rank 0 còn **0,02 GB** Adam state
+#       (2.740.224 param — phần tử 1-D của nửa trên) + 0,16 GB Muon buffer, nên rank 0 **3,85 GB**; rank 1
+#       cầm nốt 103,4 M param Adam = **4,60 GB**. midpoint đối xứng hơn (4,07/4,34). Cả hai đều còn cách
+#       trần 15.360 MiB một khoảng lớn — ô "muon ăn VRAM" không phải rủi ro ở shape này.
+#   (8) Hai con số của `xns` mà log này giải thích được mà không cần chạy thêm gì: `graph` của rank 0
+#       1,82 GB (`x0m`) → **1,60 GB**, tức đúng chỗ `max_min·max_max` của NS co từ D768·V65536 về
+#       D768·D768·4 khi ma trận `head.` ra rank 1; và `vram` của w1m **4,74 GB** vs w1a **5,05 GB** =
+#       **−0,31 GB**, chính cái −0,32 GB mà §Muon đã đo trên 3060 — giờ có số T4.
+#
+# VÌ SAO `overlap=0`: mặc định của engine bây giờ là `auto` (bật + `ring=8`) và đã đo ở leg 5c
+#   (+1,5/+4,2/+3,5 % cho ring 2/8/23@16). Ở đây cố ý tắt cho cả năm nhánh vì pipeline đổi NGƯỜI chờ mà
+#   không đổi TỔNG chờ — đúng cái hiện tượng mà bảng B mục (3) cần đọc sạch — và vì `zero_cut=ns` thay
+#   đổi chính xác cái đó: ai là người cầm nhiều byte hơn. Lockstep để giá nằm nguyên trong hai cột.
+#
+# BẢNG C — những gì run này KHÔNG nói.
+#   * `dpcheck` trên T4 xanh cho CẢ HAI mode (`overlap=0`: grads 1,192e-07 với sàn 1,788e-07, weights
+#     1,364e-12 = đúng sàn; `overlap=1 ring=4 win_mb=1`: grads 1,788e-07 = đúng sàn, weights 1,364e-12
+#     = đúng sàn) — nhưng cả hai chạy đường cắt MẶC ĐỊNH. **`zero_cut=ns` chưa có dpcheck trên hai card
+#     thật**; bằng chứng của nó ở đây là (i)
+#     cổng `[cut]` của `tests/muon_dp.py` + dpcheck dưới `zero_cut=ns` trên máy dev, và (ii) ngay trong
+#     log này: `x0m` và `xns` ở bước 10 in loss=3,8133 / 3,8132 và gnorm=34,216 / 34,273, tức hai
+#     quyền sở hữu khác nhau của cùng 72 ma trận cho cùng một quỹ đạo tới chữ số thứ tư.
+#   * Loss không so được giữa các world: `lr_at()` lịch theo **token**, nên ở bước 40 nhánh world=2 đang
+#     ở lr=5,27e-04 còn nhánh một rank ở 2,66e-04. 40 bước cũng không nói gì về chất lượng — ô đó cần
+#     một run dài (`muon_check.py` là cổng số học, đã xanh ở world=1).
+#   * Trong cùng world=2: x0m 1,3812 vs xns 1,3901 (gnorm 3,774 vs 6,475) — biên độ đó là cái sàn
+#     run-to-run mà `kaggle-dpres-t4.log` đã chứng minh là có thật ở 191 M params (two processes cùng
+#     lệnh tách nhau từ step 5), không phải bằng chứng rằng cut này hội tụ worse.
+#   * Cặp card này là cặp thứ năm; mọi con số ms ở trên chỉ so được TRONG log này.
+#

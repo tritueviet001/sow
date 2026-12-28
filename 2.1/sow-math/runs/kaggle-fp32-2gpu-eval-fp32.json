@@ -1,0 +1,3511 @@
+{
+  "weights": "sow-math-fp32-final.pth",
+  "test": "eval_data/ADD_base_test.jsonl",
+  "bitnet": false,
+  "fp32_eval": true,
+  "n": 500,
+  "exact": 0,
+  "acc": 0.0,
+  "rows": [
+    {
+      "ctx": "User: -605 + 264 = ?\n\nAssistant:",
+      "ref": "-341",
+      "pred": "99 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -256 + -1888 = ?\n\nAssistant:",
+      "ref": "-2144",
+      "pred": "7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 723 + 909 = ?\n\nAssistant:",
+      "ref": "1632",
+      "pred": "907 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -757 + -567 = ?\n\nAssistant:",
+      "ref": "-1324",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -3 + 1637 = ?\n\nAssistant:",
+      "ref": "1634",
+      "pred": "90 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1636 - 603 = ?\n\nAssistant:",
+      "ref": "1033",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1968 + -1933 = ?\n\nAssistant:",
+      "ref": "-3901",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 908 - -1727 = ?\n\nAssistant:",
+      "ref": "2635",
+      "pred": "12 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1494 + 9 = ?\n\nAssistant:",
+      "ref": "1503",
+      "pred": "9 -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 356 - -1649 = ?\n\nAssistant:",
+      "ref": "2005",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1865 - 1294 = ?\n\nAssistant:",
+      "ref": "571",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1894 - -1720 = ?\n\nAssistant:",
+      "ref": "3614",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1916 - -1015 = ?\n\nAssistant:",
+      "ref": "2931",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 688 - 1569 = ?\n\nAssistant:",
+      "ref": "-881",
+      "pred": "10 - - - + -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -669 + 915 = ?\n\nAssistant:",
+      "ref": "246",
+      "pred": "",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 548 + -1410 = ?\n\nAssistant:",
+      "ref": "-862",
+      "pred": "9 = - -906 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1683 - -1773 = ?\n\nAssistant:",
+      "ref": "90",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1035 + 377 = ?\n\nAssistant:",
+      "ref": "-658",
+      "pred": "82 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -829 - 1036 = ?\n\nAssistant:",
+      "ref": "-1865",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1583 + 418 = ?\n\nAssistant:",
+      "ref": "-1165",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 405 - 1512 = ?\n\nAssistant:",
+      "ref": "-1107",
+      "pred": "12 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -787 - 750 = ?\n\nAssistant:",
+      "ref": "-1537",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1439 - -1138 = ?\n\nAssistant:",
+      "ref": "2577",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1272 - 914 = ?\n\nAssistant:",
+      "ref": "358",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 819 - -698 = ?\n\nAssistant:",
+      "ref": "1517",
+      "pred": "617",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1036 + -1722 = ?\n\nAssistant:",
+      "ref": "-686",
+      "pred": "12 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 893 + -1322 = ?\n\nAssistant:",
+      "ref": "-429",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -312 - 212 = ?\n\nAssistant:",
+      "ref": "-524",
+      "pred": "- -906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1122 + -305 = ?\n\nAssistant:",
+      "ref": "817",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1185 - -236 = ?\n\nAssistant:",
+      "ref": "1421",
+      "pred": "61 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1630 - 1610 = ?\n\nAssistant:",
+      "ref": "-3240",
+      "pred": "12 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1644 - -1989 = ?\n\nAssistant:",
+      "ref": "3633",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -35 + 1883 = ?\n\nAssistant:",
+      "ref": "1848",
+      "pred": "-1",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1691 + 1552 = ?\n\nAssistant:",
+      "ref": "-139",
+      "pred": "3 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -272 + -771 = ?\n\nAssistant:",
+      "ref": "-1043",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -353 - 148 = ?\n\nAssistant:",
+      "ref": "-501",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -675 - 496 = ?\n\nAssistant:",
+      "ref": "-1171",
+      "pred": "+12 = - -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -110 - -344 = ?\n\nAssistant:",
+      "ref": "234",
+      "pred": "+ = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1653 + -1366 = ?\n\nAssistant:",
+      "ref": "287",
+      "pred": "+ = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1536 - -1032 = ?\n\nAssistant:",
+      "ref": "2568",
+      "pred": "12 - -90 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 898 - 1823 = ?\n\nAssistant:",
+      "ref": "-925",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1604 - 793 = ?\n\nAssistant:",
+      "ref": "-2397",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -754 - 58 = ?\n\nAssistant:",
+      "ref": "-812",
+      "pred": "+ +906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1341 - 1900 = ?\n\nAssistant:",
+      "ref": "-559",
+      "pred": "10 - - +90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -182 + 442 = ?\n\nAssistant:",
+      "ref": "260",
+      "pred": "39",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1217 - -1014 = ?\n\nAssistant:",
+      "ref": "-203",
+      "pred": "12 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1437 + 148 = ?\n\nAssistant:",
+      "ref": "1585",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -324 - 331 = ?\n\nAssistant:",
+      "ref": "-655",
+      "pred": "- -906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1922 - -840 = ?\n\nAssistant:",
+      "ref": "2762",
+      "pred": "12 - -90 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1010 - -903 = ?\n\nAssistant:",
+      "ref": "1913",
+      "pred": "37",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1469 - 10 = ?\n\nAssistant:",
+      "ref": "-1479",
+      "pred": "11 - -90 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1678 + -429 = ?\n\nAssistant:",
+      "ref": "-2107",
+      "pred": "-90 - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1456 + 1548 = ?\n\nAssistant:",
+      "ref": "3004",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -531 - 180 = ?\n\nAssistant:",
+      "ref": "-711",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -753 - 1135 = ?\n\nAssistant:",
+      "ref": "-1888",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1783 + -1412 = ?\n\nAssistant:",
+      "ref": "-3195",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -249 - 1932 = ?\n\nAssistant:",
+      "ref": "-2181",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -871 + 1155 = ?\n\nAssistant:",
+      "ref": "284",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -705 + 1310 = ?\n\nAssistant:",
+      "ref": "605",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -596 + -1735 = ?\n\nAssistant:",
+      "ref": "-2331",
+      "pred": "23 +91 = - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 278 - -807 = ?\n\nAssistant:",
+      "ref": "1085",
+      "pred": "-9",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -861 + 421 = ?\n\nAssistant:",
+      "ref": "-440",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1389 + 229 = ?\n\nAssistant:",
+      "ref": "1618",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1011 + -1159 = ?\n\nAssistant:",
+      "ref": "-148",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -260 + -526 = ?\n\nAssistant:",
+      "ref": "-786",
+      "pred": "+7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -975 + 898 = ?\n\nAssistant:",
+      "ref": "-77",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1257 + -1664 = ?\n\nAssistant:",
+      "ref": "-407",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -585 - 574 = ?\n\nAssistant:",
+      "ref": "-1159",
+      "pred": "41 + -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 123 + -1074 = ?\n\nAssistant:",
+      "ref": "-951",
+      "pred": "+9 - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -543 - 1154 = ?\n\nAssistant:",
+      "ref": "-1697",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -693 + 915 = ?\n\nAssistant:",
+      "ref": "222",
+      "pred": "-11 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1013 - -1508 = ?\n\nAssistant:",
+      "ref": "2521",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 798 - 17 = ?\n\nAssistant:",
+      "ref": "781",
+      "pred": "-4",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1187 - -1587 = ?\n\nAssistant:",
+      "ref": "400",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1122 - 1723 = ?\n\nAssistant:",
+      "ref": "-601",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1593 - -527 = ?\n\nAssistant:",
+      "ref": "2120",
+      "pred": "+ = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 761 - 1182 = ?\n\nAssistant:",
+      "ref": "-421",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1160 - -1996 = ?\n\nAssistant:",
+      "ref": "3156",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1295 + 1063 = ?\n\nAssistant:",
+      "ref": "-232",
+      "pred": "+ = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 52 + 1293 = ?\n\nAssistant:",
+      "ref": "1345",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1640 - -511 = ?\n\nAssistant:",
+      "ref": "-1129",
+      "pred": "+7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1646 - -1518 = ?\n\nAssistant:",
+      "ref": "3164",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1811 - 327 = ?\n\nAssistant:",
+      "ref": "-2138",
+      "pred": "9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -995 + 858 = ?\n\nAssistant:",
+      "ref": "-137",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 85 - 1035 = ?\n\nAssistant:",
+      "ref": "-950",
+      "pred": "-13 = -9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1486 + -342 = ?\n\nAssistant:",
+      "ref": "1144",
+      "pred": "-81 - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -302 + -931 = ?\n\nAssistant:",
+      "ref": "-1233",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1989 + -1305 = ?\n\nAssistant:",
+      "ref": "684",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -351 - 939 = ?\n\nAssistant:",
+      "ref": "-1290",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1751 + 202 = ?\n\nAssistant:",
+      "ref": "1953",
+      "pred": "10 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -704 - 1813 = ?\n\nAssistant:",
+      "ref": "-2517",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1966 + -357 = ?\n\nAssistant:",
+      "ref": "-2323",
+      "pred": "=7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1900 + -826 = ?\n\nAssistant:",
+      "ref": "1074",
+      "pred": "+ +90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -653 + -395 = ?\n\nAssistant:",
+      "ref": "-1048",
+      "pred": "+7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 254 - -224 = ?\n\nAssistant:",
+      "ref": "478",
+      "pred": "91",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1125 + 1341 = ?\n\nAssistant:",
+      "ref": "216",
+      "pred": "76 + -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1166 + -1556 = ?\n\nAssistant:",
+      "ref": "-390",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1584 + 1709 = ?\n\nAssistant:",
+      "ref": "125",
+      "pred": "97 +907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -804 + 1589 = ?\n\nAssistant:",
+      "ref": "785",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1879 - 1998 = ?\n\nAssistant:",
+      "ref": "-3877",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 183 + -1792 = ?\n\nAssistant:",
+      "ref": "-1609",
+      "pred": "",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1006 - 1693 = ?\n\nAssistant:",
+      "ref": "-687",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 503 + -441 = ?\n\nAssistant:",
+      "ref": "62",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -827 + -983 = ?\n\nAssistant:",
+      "ref": "-1810",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 385 + -536 = ?\n\nAssistant:",
+      "ref": "-151",
+      "pred": "14 + -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 826 - -1371 = ?\n\nAssistant:",
+      "ref": "2197",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -867 - 1281 = ?\n\nAssistant:",
+      "ref": "-2148",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1105 + 205 = ?\n\nAssistant:",
+      "ref": "1310",
+      "pred": "99 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -101 - 1456 = ?\n\nAssistant:",
+      "ref": "-1557",
+      "pred": "9 +90 = -907 - -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -746 - -1545 = ?\n\nAssistant:",
+      "ref": "799",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1795 + -1444 = ?\n\nAssistant:",
+      "ref": "-3239",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1750 + 1905 = ?\n\nAssistant:",
+      "ref": "155",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 586 - -330 = ?\n\nAssistant:",
+      "ref": "916",
+      "pred": "-903 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -279 - 1470 = ?\n\nAssistant:",
+      "ref": "-1749",
+      "pred": "128 - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1284 + 1810 = ?\n\nAssistant:",
+      "ref": "526",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 754 + 825 = ?\n\nAssistant:",
+      "ref": "1579",
+      "pred": "-9",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -251 - -815 = ?\n\nAssistant:",
+      "ref": "564",
+      "pred": "79 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1060 + 1738 = ?\n\nAssistant:",
+      "ref": "678",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1884 - -1421 = ?\n\nAssistant:",
+      "ref": "-463",
+      "pred": "9 +90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1882 + 1628 = ?\n\nAssistant:",
+      "ref": "3510",
+      "pred": "70 + -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -688 - -220 = ?\n\nAssistant:",
+      "ref": "-468",
+      "pred": "+ -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1588 - 1530 = ?\n\nAssistant:",
+      "ref": "58",
+      "pred": "13 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -633 + -187 = ?\n\nAssistant:",
+      "ref": "-820",
+      "pred": "-9",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 32 - 961 = ?\n\nAssistant:",
+      "ref": "-929",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1467 + 720 = ?\n\nAssistant:",
+      "ref": "-747",
+      "pred": "-1",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -835 - -33 = ?\n\nAssistant:",
+      "ref": "-802",
+      "pred": "+ +90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 115 - 1813 = ?\n\nAssistant:",
+      "ref": "-1698",
+      "pred": "10 - - +90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -863 - 1786 = ?\n\nAssistant:",
+      "ref": "-2649",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1686 + 282 = ?\n\nAssistant:",
+      "ref": "-1404",
+      "pred": "1",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1914 + -1629 = ?\n\nAssistant:",
+      "ref": "-3543",
+      "pred": "13 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 194 + 1979 = ?\n\nAssistant:",
+      "ref": "2173",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 846 + -1592 = ?\n\nAssistant:",
+      "ref": "-746",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1878 - -1074 = ?\n\nAssistant:",
+      "ref": "-804",
+      "pred": "+90 = -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 585 + -916 = ?\n\nAssistant:",
+      "ref": "-331",
+      "pred": "+ +90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1781 + 670 = ?\n\nAssistant:",
+      "ref": "2451",
+      "pred": "-904 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1722 - 931 = ?\n\nAssistant:",
+      "ref": "791",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1340 - 304 = ?\n\nAssistant:",
+      "ref": "1036",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1429 - 901 = ?\n\nAssistant:",
+      "ref": "-2330",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1497 + 1261 = ?\n\nAssistant:",
+      "ref": "2758",
+      "pred": "87 - -904 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -972 + -465 = ?\n\nAssistant:",
+      "ref": "-1437",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 121 + 1505 = ?\n\nAssistant:",
+      "ref": "1626",
+      "pred": "907 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 888 - 734 = ?\n\nAssistant:",
+      "ref": "154",
+      "pred": "-10 - -91 = - -907 - -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -129 + -896 = ?\n\nAssistant:",
+      "ref": "-1025",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 27 - -1895 = ?\n\nAssistant:",
+      "ref": "1922",
+      "pred": "7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 814 + -1600 = ?\n\nAssistant:",
+      "ref": "-786",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 815 - 1186 = ?\n\nAssistant:",
+      "ref": "-371",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1105 + 1376 = ?\n\nAssistant:",
+      "ref": "271",
+      "pred": "+7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1441 + 505 = ?\n\nAssistant:",
+      "ref": "-936",
+      "pred": "2 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1260 - -1764 = ?\n\nAssistant:",
+      "ref": "3024",
+      "pred": "",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1715 + 327 = ?\n\nAssistant:",
+      "ref": "2042",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -111 - -1753 = ?\n\nAssistant:",
+      "ref": "1642",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -325 - 1695 = ?\n\nAssistant:",
+      "ref": "-2020",
+      "pred": "+9 - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1344 - 1188 = ?\n\nAssistant:",
+      "ref": "-2532",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -334 - 1432 = ?\n\nAssistant:",
+      "ref": "-1766",
+      "pred": "= - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1781 - -641 = ?\n\nAssistant:",
+      "ref": "-1140",
+      "pred": "9 +90 = -907 - -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -556 + 372 = ?\n\nAssistant:",
+      "ref": "-184",
+      "pred": "60 - -906 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1135 + 1527 = ?\n\nAssistant:",
+      "ref": "2662",
+      "pred": "11 - -90 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1987 - -1053 = ?\n\nAssistant:",
+      "ref": "-934",
+      "pred": "= -906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1428 + -747 = ?\n\nAssistant:",
+      "ref": "-2175",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1650 - 562 = ?\n\nAssistant:",
+      "ref": "-2212",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1507 - 1078 = ?\n\nAssistant:",
+      "ref": "429",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 518 + -1216 = ?\n\nAssistant:",
+      "ref": "-698",
+      "pred": "82 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1993 + -278 = ?\n\nAssistant:",
+      "ref": "-2271",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -492 - 1843 = ?\n\nAssistant:",
+      "ref": "-2335",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1843 + 1484 = ?\n\nAssistant:",
+      "ref": "-359",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 225 - 527 = ?\n\nAssistant:",
+      "ref": "-302",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1606 - -1454 = ?\n\nAssistant:",
+      "ref": "-152",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -39 - 1968 = ?\n\nAssistant:",
+      "ref": "-2007",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1916 + -59 = ?\n\nAssistant:",
+      "ref": "1857",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1815 - -1490 = ?\n\nAssistant:",
+      "ref": "3305",
+      "pred": "6 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -301 + -1901 = ?\n\nAssistant:",
+      "ref": "-2202",
+      "pred": "-1",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 620 - -546 = ?\n\nAssistant:",
+      "ref": "1166",
+      "pred": "907 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1736 + -519 = ?\n\nAssistant:",
+      "ref": "1217",
+      "pred": "6 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1953 + 825 = ?\n\nAssistant:",
+      "ref": "-1128",
+      "pred": "68 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -602 - -1029 = ?\n\nAssistant:",
+      "ref": "427",
+      "pred": "7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -502 + -1884 = ?\n\nAssistant:",
+      "ref": "-2386",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 92 - 595 = ?\n\nAssistant:",
+      "ref": "-503",
+      "pred": "-9",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1454 - -1874 = ?\n\nAssistant:",
+      "ref": "420",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -49 - 368 = ?\n\nAssistant:",
+      "ref": "-417",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -816 + 1675 = ?\n\nAssistant:",
+      "ref": "859",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1021 + 1344 = ?\n\nAssistant:",
+      "ref": "2365",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1852 - -1406 = ?\n\nAssistant:",
+      "ref": "3258",
+      "pred": "90 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 158 + -1064 = ?\n\nAssistant:",
+      "ref": "-906",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1435 + -1290 = ?\n\nAssistant:",
+      "ref": "-2725",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 471 - -606 = ?\n\nAssistant:",
+      "ref": "1077",
+      "pred": "72 + -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -988 + -165 = ?\n\nAssistant:",
+      "ref": "-1153",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1778 + -1643 = ?\n\nAssistant:",
+      "ref": "-3421",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1338 + -1233 = ?\n\nAssistant:",
+      "ref": "105",
+      "pred": "12 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 573 + 790 = ?\n\nAssistant:",
+      "ref": "1363",
+      "pred": "261",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1350 + -881 = ?\n\nAssistant:",
+      "ref": "469",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1928 - -148 = ?\n\nAssistant:",
+      "ref": "2076",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1747 + -466 = ?\n\nAssistant:",
+      "ref": "-2213",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -870 - -1645 = ?\n\nAssistant:",
+      "ref": "775",
+      "pred": "+ +906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1839 - -547 = ?\n\nAssistant:",
+      "ref": "-1292",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 92 - 1061 = ?\n\nAssistant:",
+      "ref": "-969",
+      "pred": "-90 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1586 - 1151 = ?\n\nAssistant:",
+      "ref": "-2737",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -908 - 488 = ?\n\nAssistant:",
+      "ref": "-1396",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 459 + 1464 = ?\n\nAssistant:",
+      "ref": "1923",
+      "pred": "907 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -93 + -1978 = ?\n\nAssistant:",
+      "ref": "-2071",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 262 - 1132 = ?\n\nAssistant:",
+      "ref": "-870",
+      "pred": "47 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -736 + -1715 = ?\n\nAssistant:",
+      "ref": "-2451",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1753 + -838 = ?\n\nAssistant:",
+      "ref": "-2591",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1889 + -1544 = ?\n\nAssistant:",
+      "ref": "345",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 343 + -1158 = ?\n\nAssistant:",
+      "ref": "-815",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -357 - 1916 = ?\n\nAssistant:",
+      "ref": "-2273",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -562 + 1995 = ?\n\nAssistant:",
+      "ref": "1433",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 136 + 1983 = ?\n\nAssistant:",
+      "ref": "2119",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1449 + 967 = ?\n\nAssistant:",
+      "ref": "-482",
+      "pred": "0 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1126 + -877 = ?\n\nAssistant:",
+      "ref": "-2003",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 656 - -246 = ?\n\nAssistant:",
+      "ref": "902",
+      "pred": "- -902 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -589 + 1556 = ?\n\nAssistant:",
+      "ref": "967",
+      "pred": "13 - -90 - -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1473 + 215 = ?\n\nAssistant:",
+      "ref": "-1258",
+      "pred": "- -902 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1367 - -994 = ?\n\nAssistant:",
+      "ref": "-373",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -177 + 234 = ?\n\nAssistant:",
+      "ref": "57",
+      "pred": "- -906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -194 - 763 = ?\n\nAssistant:",
+      "ref": "-957",
+      "pred": "+ +902 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1991 - 885 = ?\n\nAssistant:",
+      "ref": "-2876",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 635 - 1066 = ?\n\nAssistant:",
+      "ref": "-431",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 497 + 432 = ?\n\nAssistant:",
+      "ref": "929",
+      "pred": "-907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 54 - -1355 = ?\n\nAssistant:",
+      "ref": "1409",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 558 - 1931 = ?\n\nAssistant:",
+      "ref": "-1373",
+      "pred": "7 = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 816 + 41 = ?\n\nAssistant:",
+      "ref": "857",
+      "pred": "70 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -390 - -721 = ?\n\nAssistant:",
+      "ref": "331",
+      "pred": "0 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 398 - -76 = ?\n\nAssistant:",
+      "ref": "474",
+      "pred": "13 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1631 + -1163 = ?\n\nAssistant:",
+      "ref": "-2794",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1729 + 1882 = ?\n\nAssistant:",
+      "ref": "3611",
+      "pred": "+7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1047 - -1254 = ?\n\nAssistant:",
+      "ref": "2301",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1933 - -1389 = ?\n\nAssistant:",
+      "ref": "3322",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1867 + -1399 = ?\n\nAssistant:",
+      "ref": "468",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -12 - -374 = ?\n\nAssistant:",
+      "ref": "362",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 205 + -1270 = ?\n\nAssistant:",
+      "ref": "-1065",
+      "pred": "- -906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 326 - -1507 = ?\n\nAssistant:",
+      "ref": "1833",
+      "pred": "82 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 304 - 962 = ?\n\nAssistant:",
+      "ref": "-658",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 330 - 858 = ?\n\nAssistant:",
+      "ref": "-528",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1360 + 816 = ?\n\nAssistant:",
+      "ref": "2176",
+      "pred": "69 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1081 + 363 = ?\n\nAssistant:",
+      "ref": "-718",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -395 - 1867 = ?\n\nAssistant:",
+      "ref": "-2262",
+      "pred": "-90 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1025 - 1043 = ?\n\nAssistant:",
+      "ref": "-2068",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 223 - 1081 = ?\n\nAssistant:",
+      "ref": "-858",
+      "pred": "77 + -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1690 + -1856 = ?\n\nAssistant:",
+      "ref": "-3546",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -779 - 1338 = ?\n\nAssistant:",
+      "ref": "-2117",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -122 + 1748 = ?\n\nAssistant:",
+      "ref": "1626",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -127 + -1277 = ?\n\nAssistant:",
+      "ref": "-1404",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1529 - 595 = ?\n\nAssistant:",
+      "ref": "934",
+      "pred": "7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1760 - 1964 = ?\n\nAssistant:",
+      "ref": "-204",
+      "pred": "9 +90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1810 + -273 = ?\n\nAssistant:",
+      "ref": "1537",
+      "pred": "23 +91 = - -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1815 - 14 = ?\n\nAssistant:",
+      "ref": "-1829",
+      "pred": "= - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1686 - 266 = ?\n\nAssistant:",
+      "ref": "-1952",
+      "pred": "23 +90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 578 - -700 = ?\n\nAssistant:",
+      "ref": "1278",
+      "pred": "13 - -90 - -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -239 + 358 = ?\n\nAssistant:",
+      "ref": "119",
+      "pred": "107",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -112 - -887 = ?\n\nAssistant:",
+      "ref": "775",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 507 + -126 = ?\n\nAssistant:",
+      "ref": "381",
+      "pred": "- -902 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 375 + 1023 = ?\n\nAssistant:",
+      "ref": "1398",
+      "pred": "- = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1232 + 85 = ?\n\nAssistant:",
+      "ref": "1317",
+      "pred": "-13 = -6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -426 + -1335 = ?\n\nAssistant:",
+      "ref": "-1761",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 310 + -1211 = ?\n\nAssistant:",
+      "ref": "-901",
+      "pred": "90 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1069 - -199 = ?\n\nAssistant:",
+      "ref": "-870",
+      "pred": "597",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -730 + 585 = ?\n\nAssistant:",
+      "ref": "-145",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1584 + 188 = ?\n\nAssistant:",
+      "ref": "-1396",
+      "pred": "97 +90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 870 + 93 = ?\n\nAssistant:",
+      "ref": "963",
+      "pred": "97 +907 - -90 = -907 - -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1298 - -452 = ?\n\nAssistant:",
+      "ref": "1750",
+      "pred": "+90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 179 + -1589 = ?\n\nAssistant:",
+      "ref": "-1410",
+      "pred": "90 +907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 280 + -1217 = ?\n\nAssistant:",
+      "ref": "-937",
+      "pred": "587",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -160 - 675 = ?\n\nAssistant:",
+      "ref": "-835",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1823 + 1581 = ?\n\nAssistant:",
+      "ref": "-242",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1091 - 310 = ?\n\nAssistant:",
+      "ref": "781",
+      "pred": "0 - -906 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1029 + -1249 = ?\n\nAssistant:",
+      "ref": "-220",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 838 - -752 = ?\n\nAssistant:",
+      "ref": "1590",
+      "pred": "11 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 567 + -1676 = ?\n\nAssistant:",
+      "ref": "-1109",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1114 - -1859 = ?\n\nAssistant:",
+      "ref": "745",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1432 + -481 = ?\n\nAssistant:",
+      "ref": "-1913",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 784 - -473 = ?\n\nAssistant:",
+      "ref": "1257",
+      "pred": "-2",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 388 + 205 = ?\n\nAssistant:",
+      "ref": "593",
+      "pred": "-2",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 292 + -368 = ?\n\nAssistant:",
+      "ref": "-76",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 750 + -93 = ?\n\nAssistant:",
+      "ref": "657",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -614 + -1560 = ?\n\nAssistant:",
+      "ref": "-2174",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -78 + -1475 = ?\n\nAssistant:",
+      "ref": "-1553",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1150 - -989 = ?\n\nAssistant:",
+      "ref": "2139",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1278 + -1531 = ?\n\nAssistant:",
+      "ref": "-253",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1261 + 466 = ?\n\nAssistant:",
+      "ref": "-795",
+      "pred": "-1",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -906 + 1802 = ?\n\nAssistant:",
+      "ref": "896",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1549 + -708 = ?\n\nAssistant:",
+      "ref": "841",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 226 - -1046 = ?\n\nAssistant:",
+      "ref": "1272",
+      "pred": "- -903 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1573 + -792 = ?\n\nAssistant:",
+      "ref": "781",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -690 - 159 = ?\n\nAssistant:",
+      "ref": "-849",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1410 + -1485 = ?\n\nAssistant:",
+      "ref": "-2895",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1780 - 172 = ?\n\nAssistant:",
+      "ref": "1608",
+      "pred": "-13 - -90 - -90 = -907 - -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1386 - 1694 = ?\n\nAssistant:",
+      "ref": "-308",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1446 + 1812 = ?\n\nAssistant:",
+      "ref": "366",
+      "pred": "7 = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -854 + -1040 = ?\n\nAssistant:",
+      "ref": "-1894",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1046 - 1328 = ?\n\nAssistant:",
+      "ref": "-282",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -619 - 548 = ?\n\nAssistant:",
+      "ref": "-1167",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1298 - -549 = ?\n\nAssistant:",
+      "ref": "-749",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1708 - -432 = ?\n\nAssistant:",
+      "ref": "-1276",
+      "pred": "+11 - -90 - -90 = -907 - -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 51 - 1777 = ?\n\nAssistant:",
+      "ref": "-1726",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 364 + -12 = ?\n\nAssistant:",
+      "ref": "352",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 172 - -1427 = ?\n\nAssistant:",
+      "ref": "1599",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 779 + -1665 = ?\n\nAssistant:",
+      "ref": "-886",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1290 + 1198 = ?\n\nAssistant:",
+      "ref": "-92",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -442 - -1744 = ?\n\nAssistant:",
+      "ref": "1302",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1814 + -571 = ?\n\nAssistant:",
+      "ref": "-2385",
+      "pred": "= - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1252 + 1135 = ?\n\nAssistant:",
+      "ref": "-117",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1853 - 1389 = ?\n\nAssistant:",
+      "ref": "-3242",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 442 - -1062 = ?\n\nAssistant:",
+      "ref": "1504",
+      "pred": "70 + -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1657 + 731 = ?\n\nAssistant:",
+      "ref": "2388",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -147 - 121 = ?\n\nAssistant:",
+      "ref": "-268",
+      "pred": "-9",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -755 - -955 = ?\n\nAssistant:",
+      "ref": "200",
+      "pred": "-1",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1425 - -101 = ?\n\nAssistant:",
+      "ref": "-1324",
+      "pred": "= - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -290 + 1161 = ?\n\nAssistant:",
+      "ref": "871",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 743 + 1963 = ?\n\nAssistant:",
+      "ref": "2706",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1295 + 1769 = ?\n\nAssistant:",
+      "ref": "474",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -766 - -471 = ?\n\nAssistant:",
+      "ref": "-295",
+      "pred": "+ +902 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1971 - 1836 = ?\n\nAssistant:",
+      "ref": "135",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1996 - -1099 = ?\n\nAssistant:",
+      "ref": "3095",
+      "pred": "+ = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1063 - 962 = ?\n\nAssistant:",
+      "ref": "101",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1270 - -475 = ?\n\nAssistant:",
+      "ref": "1745",
+      "pred": "+7 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1203 + -1306 = ?\n\nAssistant:",
+      "ref": "-2509",
+      "pred": "90 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1327 - 971 = ?\n\nAssistant:",
+      "ref": "-2298",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1882 + 360 = ?\n\nAssistant:",
+      "ref": "-1522",
+      "pred": "317",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1350 + 1244 = ?\n\nAssistant:",
+      "ref": "-106",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 345 + 40 = ?\n\nAssistant:",
+      "ref": "385",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 109 + -971 = ?\n\nAssistant:",
+      "ref": "-862",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1039 + 351 = ?\n\nAssistant:",
+      "ref": "1390",
+      "pred": "617",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 193 - 1216 = ?\n\nAssistant:",
+      "ref": "-1023",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1965 - -1277 = ?\n\nAssistant:",
+      "ref": "3242",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1086 - 358 = ?\n\nAssistant:",
+      "ref": "728",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 254 + -1129 = ?\n\nAssistant:",
+      "ref": "-875",
+      "pred": "13 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -10 - 1281 = ?\n\nAssistant:",
+      "ref": "-1291",
+      "pred": "-1",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -490 + 1564 = ?\n\nAssistant:",
+      "ref": "1074",
+      "pred": "0 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1618 + 904 = ?\n\nAssistant:",
+      "ref": "-714",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 340 + -345 = ?\n\nAssistant:",
+      "ref": "-5",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1373 + 326 = ?\n\nAssistant:",
+      "ref": "1699",
+      "pred": "-90 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -534 - -1672 = ?\n\nAssistant:",
+      "ref": "1138",
+      "pred": "= - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1256 - -490 = ?\n\nAssistant:",
+      "ref": "-766",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1010 + 1326 = ?\n\nAssistant:",
+      "ref": "2336",
+      "pred": "907 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 501 + -1496 = ?\n\nAssistant:",
+      "ref": "-995",
+      "pred": "7 = -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1258 + 121 = ?\n\nAssistant:",
+      "ref": "-1137",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1997 + -992 = ?\n\nAssistant:",
+      "ref": "1005",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1527 + 1060 = ?\n\nAssistant:",
+      "ref": "2587",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -877 + -1351 = ?\n\nAssistant:",
+      "ref": "-2228",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1019 + 1441 = ?\n\nAssistant:",
+      "ref": "2460",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -333 - -139 = ?\n\nAssistant:",
+      "ref": "-194",
+      "pred": "47 - -902 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1360 + 1600 = ?\n\nAssistant:",
+      "ref": "240",
+      "pred": "13 +917 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1669 + -257 = ?\n\nAssistant:",
+      "ref": "-1926",
+      "pred": "3 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -757 + -957 = ?\n\nAssistant:",
+      "ref": "-1714",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1412 + 330 = ?\n\nAssistant:",
+      "ref": "-1082",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1452 - -79 = ?\n\nAssistant:",
+      "ref": "1531",
+      "pred": "13 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 959 + -838 = ?\n\nAssistant:",
+      "ref": "121",
+      "pred": "+7 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1066 - -464 = ?\n\nAssistant:",
+      "ref": "-602",
+      "pred": "-1",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 551 - 1261 = ?\n\nAssistant:",
+      "ref": "-710",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -67 - -1829 = ?\n\nAssistant:",
+      "ref": "1762",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1512 + -1646 = ?\n\nAssistant:",
+      "ref": "-3158",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -92 - -1527 = ?\n\nAssistant:",
+      "ref": "1435",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -910 + 1681 = ?\n\nAssistant:",
+      "ref": "771",
+      "pred": "+ +906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 799 + -542 = ?\n\nAssistant:",
+      "ref": "257",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1095 - -1282 = ?\n\nAssistant:",
+      "ref": "2377",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 867 - 1616 = ?\n\nAssistant:",
+      "ref": "-749",
+      "pred": "9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1981 + -1601 = ?\n\nAssistant:",
+      "ref": "380",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 655 + 1106 = ?\n\nAssistant:",
+      "ref": "1761",
+      "pred": "90 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1215 - -1845 = ?\n\nAssistant:",
+      "ref": "3060",
+      "pred": "33 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -75 + -104 = ?\n\nAssistant:",
+      "ref": "-179",
+      "pred": "-10 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1944 + 1886 = ?\n\nAssistant:",
+      "ref": "-58",
+      "pred": "61 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1365 + -1906 = ?\n\nAssistant:",
+      "ref": "-3271",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1160 - 930 = ?\n\nAssistant:",
+      "ref": "-2090",
+      "pred": "+ +906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1189 + 1768 = ?\n\nAssistant:",
+      "ref": "579",
+      "pred": "3",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1225 + -1947 = ?\n\nAssistant:",
+      "ref": "-722",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -25 + 976 = ?\n\nAssistant:",
+      "ref": "951",
+      "pred": "1 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 923 + -1859 = ?\n\nAssistant:",
+      "ref": "-936",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -71 + 1411 = ?\n\nAssistant:",
+      "ref": "1340",
+      "pred": "13 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 566 - 1811 = ?\n\nAssistant:",
+      "ref": "-1245",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -253 + 1981 = ?\n\nAssistant:",
+      "ref": "1728",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1297 + 208 = ?\n\nAssistant:",
+      "ref": "1505",
+      "pred": "-907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -83 - 1920 = ?\n\nAssistant:",
+      "ref": "-2003",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1140 - -1076 = ?\n\nAssistant:",
+      "ref": "2216",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1067 + 1922 = ?\n\nAssistant:",
+      "ref": "855",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -205 + -453 = ?\n\nAssistant:",
+      "ref": "-658",
+      "pred": "+9 - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -683 + 965 = ?\n\nAssistant:",
+      "ref": "282",
+      "pred": "2 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 50 + -838 = ?\n\nAssistant:",
+      "ref": "-788",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -835 - -1551 = ?\n\nAssistant:",
+      "ref": "716",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1029 - 640 = ?\n\nAssistant:",
+      "ref": "389",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1955 - -1591 = ?\n\nAssistant:",
+      "ref": "3546",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -925 - 887 = ?\n\nAssistant:",
+      "ref": "-1812",
+      "pred": "+ +90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1659 - -1779 = ?\n\nAssistant:",
+      "ref": "3438",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 334 - -1070 = ?\n\nAssistant:",
+      "ref": "1404",
+      "pred": "-3",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1448 + 1752 = ?\n\nAssistant:",
+      "ref": "3200",
+      "pred": "90 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1114 + -1466 = ?\n\nAssistant:",
+      "ref": "-2580",
+      "pred": "90 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -964 - 1983 = ?\n\nAssistant:",
+      "ref": "-2947",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 60 + -957 = ?\n\nAssistant:",
+      "ref": "-897",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 293 + -1008 = ?\n\nAssistant:",
+      "ref": "-715",
+      "pred": "-13 - -90 - -90 = -907 - -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1958 + -1319 = ?\n\nAssistant:",
+      "ref": "639",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1439 + 415 = ?\n\nAssistant:",
+      "ref": "1854",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1595 + 1090 = ?\n\nAssistant:",
+      "ref": "2685",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1306 + -768 = ?\n\nAssistant:",
+      "ref": "538",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 713 - -181 = ?\n\nAssistant:",
+      "ref": "894",
+      "pred": "84 - -902 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -269 + 721 = ?\n\nAssistant:",
+      "ref": "452",
+      "pred": "- -904 - -90 = -907 - -90 = -907 - -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1776 + -163 = ?\n\nAssistant:",
+      "ref": "-1939",
+      "pred": "11 - -90 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1751 + 1327 = ?\n\nAssistant:",
+      "ref": "3078",
+      "pred": "12 - -90 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1212 + -84 = ?\n\nAssistant:",
+      "ref": "-1296",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -271 + -1904 = ?\n\nAssistant:",
+      "ref": "-2175",
+      "pred": "-90 - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1226 - -400 = ?\n\nAssistant:",
+      "ref": "-826",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -665 - 1125 = ?\n\nAssistant:",
+      "ref": "-1790",
+      "pred": "+ = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1082 + -269 = ?\n\nAssistant:",
+      "ref": "-1351",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -905 - 562 = ?\n\nAssistant:",
+      "ref": "-1467",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1167 - 1688 = ?\n\nAssistant:",
+      "ref": "-521",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1499 - -522 = ?\n\nAssistant:",
+      "ref": "2021",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1975 - 1282 = ?\n\nAssistant:",
+      "ref": "693",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -414 - 1930 = ?\n\nAssistant:",
+      "ref": "-2344",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1943 - -210 = ?\n\nAssistant:",
+      "ref": "2153",
+      "pred": "- -903 - -90 = -906 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1450 + -140 = ?\n\nAssistant:",
+      "ref": "1310",
+      "pred": "23 + -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -93 + -1151 = ?\n\nAssistant:",
+      "ref": "-1244",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -924 - 1106 = ?\n\nAssistant:",
+      "ref": "-2030",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1419 - -690 = ?\n\nAssistant:",
+      "ref": "-729",
+      "pred": "13 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 163 + -1279 = ?\n\nAssistant:",
+      "ref": "-1116",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1060 - -1245 = ?\n\nAssistant:",
+      "ref": "2305",
+      "pred": "= -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 796 - -1137 = ?\n\nAssistant:",
+      "ref": "1933",
+      "pred": "-10 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -855 + 1708 = ?\n\nAssistant:",
+      "ref": "853",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1279 - 1799 = ?\n\nAssistant:",
+      "ref": "-520",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -473 - 1031 = ?\n\nAssistant:",
+      "ref": "-1504",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -221 + -918 = ?\n\nAssistant:",
+      "ref": "-1139",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1130 - -911 = ?\n\nAssistant:",
+      "ref": "2041",
+      "pred": "91 +907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1864 - -1340 = ?\n\nAssistant:",
+      "ref": "3204",
+      "pred": "77 + -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -699 + 1730 = ?\n\nAssistant:",
+      "ref": "1031",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1647 - -265 = ?\n\nAssistant:",
+      "ref": "-1382",
+      "pred": "82 + -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -408 + -1744 = ?\n\nAssistant:",
+      "ref": "-2152",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1549 - 227 = ?\n\nAssistant:",
+      "ref": "-1776",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1477 - 1340 = ?\n\nAssistant:",
+      "ref": "137",
+      "pred": "11 - -90 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1850 + -940 = ?\n\nAssistant:",
+      "ref": "-2790",
+      "pred": "+ +906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1806 - -1786 = ?\n\nAssistant:",
+      "ref": "3592",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1956 - -1981 = ?\n\nAssistant:",
+      "ref": "3937",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 913 + 849 = ?\n\nAssistant:",
+      "ref": "1762",
+      "pred": "107",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 227 - 704 = ?\n\nAssistant:",
+      "ref": "-477",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1227 - 308 = ?\n\nAssistant:",
+      "ref": "919",
+      "pred": "- -906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1462 - -1123 = ?\n\nAssistant:",
+      "ref": "-339",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -616 - 585 = ?\n\nAssistant:",
+      "ref": "-1201",
+      "pred": "3",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 898 + -1280 = ?\n\nAssistant:",
+      "ref": "-382",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -44 + -1548 = ?\n\nAssistant:",
+      "ref": "-1592",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 433 - 29 = ?\n\nAssistant:",
+      "ref": "404",
+      "pred": "- = -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 471 - 1330 = ?\n\nAssistant:",
+      "ref": "-859",
+      "pred": "13 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 118 + 822 = ?\n\nAssistant:",
+      "ref": "940",
+      "pred": "= - -907 - -90 = -907 - -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1386 + -1395 = ?\n\nAssistant:",
+      "ref": "-2781",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1140 - 1301 = ?\n\nAssistant:",
+      "ref": "-161",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 929 + 1189 = ?\n\nAssistant:",
+      "ref": "2118",
+      "pred": "23 +90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -712 - -312 = ?\n\nAssistant:",
+      "ref": "-400",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -858 + 856 = ?\n\nAssistant:",
+      "ref": "-2",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -200 - -1612 = ?\n\nAssistant:",
+      "ref": "1412",
+      "pred": "9 +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -813 + 1646 = ?\n\nAssistant:",
+      "ref": "833",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1927 + 1594 = ?\n\nAssistant:",
+      "ref": "3521",
+      "pred": "77 + -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 621 + 786 = ?\n\nAssistant:",
+      "ref": "1407",
+      "pred": "-908 -90 = -907 - -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 678 + 1376 = ?\n\nAssistant:",
+      "ref": "2054",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -328 + 784 = ?\n\nAssistant:",
+      "ref": "456",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 848 + 441 = ?\n\nAssistant:",
+      "ref": "1289",
+      "pred": "39",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 228 - -1920 = ?\n\nAssistant:",
+      "ref": "2148",
+      "pred": "- -902 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1912 + -887 = ?\n\nAssistant:",
+      "ref": "-2799",
+      "pred": "+ +90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1513 - -1495 = ?\n\nAssistant:",
+      "ref": "3008",
+      "pred": "61 - -907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1889 - 1898 = ?\n\nAssistant:",
+      "ref": "-3787",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1670 + -154 = ?\n\nAssistant:",
+      "ref": "-1824",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -763 - -1449 = ?\n\nAssistant:",
+      "ref": "686",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1310 + -327 = ?\n\nAssistant:",
+      "ref": "-1637",
+      "pred": "-90 - -90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1155 + 1464 = ?\n\nAssistant:",
+      "ref": "309",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1105 - 152 = ?\n\nAssistant:",
+      "ref": "953",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -191 + -466 = ?\n\nAssistant:",
+      "ref": "-657",
+      "pred": "4",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -73 + 920 = ?\n\nAssistant:",
+      "ref": "847",
+      "pred": "",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -417 + 536 = ?\n\nAssistant:",
+      "ref": "119",
+      "pred": "-9",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1260 - -76 = ?\n\nAssistant:",
+      "ref": "1336",
+      "pred": "10 - - +90 = -907 - -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 137 + 379 = ?\n\nAssistant:",
+      "ref": "516",
+      "pred": "437",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -1915 - -1301 = ?\n\nAssistant:",
+      "ref": "-614",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1903 - -816 = ?\n\nAssistant:",
+      "ref": "2719",
+      "pred": "-3",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 275 + 1073 = ?\n\nAssistant:",
+      "ref": "1348",
+      "pred": "-90 - -90 = -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1269 + 131 = ?\n\nAssistant:",
+      "ref": "-1138",
+      "pred": "34 - -902 - -90 = -907 - -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1514 + -185 = ?\n\nAssistant:",
+      "ref": "-1699",
+      "pred": "-10 - - - + -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -400 + -790 = ?\n\nAssistant:",
+      "ref": "-1190",
+      "pred": "+ +909 -907 - -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1622 + -659 = ?\n\nAssistant:",
+      "ref": "963",
+      "pred": "+ +907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1191 + 1058 = ?\n\nAssistant:",
+      "ref": "-133",
+      "pred": "-6",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1754 + -262 = ?\n\nAssistant:",
+      "ref": "-2016",
+      "pred": "= -91 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1834 + -1814 = ?\n\nAssistant:",
+      "ref": "20",
+      "pred": "13 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 790 - 157 = ?\n\nAssistant:",
+      "ref": "633",
+      "pred": "12 - -90 = -907 - -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1648 + -413 = ?\n\nAssistant:",
+      "ref": "1235",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1853 + 565 = ?\n\nAssistant:",
+      "ref": "2418",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 577 - 798 = ?\n\nAssistant:",
+      "ref": "-221",
+      "pred": "+ +906 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 358 + -1777 = ?\n\nAssistant:",
+      "ref": "-1419",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1475 - 1224 = ?\n\nAssistant:",
+      "ref": "251",
+      "pred": "90 +907 - -90 = -90 = -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 488 - 131 = ?\n\nAssistant:",
+      "ref": "357",
+      "pred": "- -907 - -90 = -907 - -90 = -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 1853 - 1442 = ?\n\nAssistant:",
+      "ref": "411",
+      "pred": "9 = - -907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1410 - 1690 = ?\n\nAssistant:",
+      "ref": "-280",
+      "pred": "-9",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1890 + 875 = ?\n\nAssistant:",
+      "ref": "-1015",
+      "pred": "376",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1532 - -1084 = ?\n\nAssistant:",
+      "ref": "-448",
+      "pred": "= -90 = -90 = -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1972 - 1114 = ?\n\nAssistant:",
+      "ref": "858",
+      "pred": "12 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 334 + 1535 = ?\n\nAssistant:",
+      "ref": "1869",
+      "pred": "-13 = - =901 - -90 = -907 - -90 = -90 = -90 =",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1259 + -45 = ?\n\nAssistant:",
+      "ref": "1214",
+      "pred": "=7 +90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1383 + -1746 = ?\n\nAssistant:",
+      "ref": "-3129",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1963 + 435 = ?\n\nAssistant:",
+      "ref": "2398",
+      "pred": "+ -907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -43 + 1118 = ?\n\nAssistant:",
+      "ref": "1075",
+      "pred": "10 - - +907 - -90 = -90 = -90 = -90 = -90 = -90",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1564 + 703 = ?\n\nAssistant:",
+      "ref": "2267",
+      "pred": "-2",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 409 + 366 = ?\n\nAssistant:",
+      "ref": "775",
+      "pred": "-7",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: -976 - -516 = ?\n\nAssistant:",
+      "ref": "-460",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 636 - -1858 = ?\n\nAssistant:",
+      "ref": "2494",
+      "pred": "61 - -90 = -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -1112 + 648 = ?\n\nAssistant:",
+      "ref": "-464",
+      "pred": "11",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 1246 - 737 = ?\n\nAssistant:",
+      "ref": "509",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: 386 + -1955 = ?\n\nAssistant:",
+      "ref": "-1569",
+      "pred": "-7",
+      "ok": false,
+      "in_range": false
+    },
+    {
+      "ctx": "User: -515 + -869 = ?\n\nAssistant:",
+      "ref": "-1384",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    },
+    {
+      "ctx": "User: 336 - 894 = ?\n\nAssistant:",
+      "ref": "-558",
+      "pred": "+ +907 - -90 = -90 = -90 = -90 = -90 = -90 = -",
+      "ok": false,
+      "in_range": true
+    }
+  ]
+}

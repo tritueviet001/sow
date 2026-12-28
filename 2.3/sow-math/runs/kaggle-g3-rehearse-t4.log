@@ -1,0 +1,560 @@
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "data_warm": 1, "do_bench": 0, "do_ckpt_equiv": 0, "do_dpcheck": 0, "do_eval": 0, "do_gradcheck": 0, "do_plan": 1, "do_train": 0, "do_vocab_map": 0, "dpres": 1, "dpres_split": 15, "dpres_steps": 40, "eval_gpu": 1, "eval_limit": 60, "exit_tokens": 0, "head_size": 64, "hf_file": "data_pkg/math_add8m.bin", "hf_repo": "tritueviet/sow-math", "hf_token": "", "lr_final": 6e-05, "lr_init": 0.0006, "mem": 0, "mem_accum": 3, "mem_ce_chunk": 256, "mem_ctx": 10240, "mem_every": 3, "mem_offload": 1, "mem_steps": 12, "mucut": 0, "mucut_steps": 40, "muon_lr": 30, "n_embd": 768, "n_layer": 12, "occ": 0, "out_dir": "/kaggle/working/run1", "ovl": 0, "ovl_ring": "2,8,23@16", "ovl_steps": 40, "phases": 0, "pinab": 0, "pinab_steps": 40, "probe": 0, "probe_steps": 60, "ptxasv": 0, "resume_leg": 0, "resume_steps": 0, "save_every": 0, "scale": 0, "scale_ctx": 10240, "scale_groups": "fit16,over,long,dp,plan13", "scale_peak": 14.56, "scale_steps": 12, "scale_warm": 3, "seed": 42, "shm_mb": 0, "sm": 75, "suite": 0, "train_accum": 3, "train_ctx_len": 1024, "train_extra": "int8_master=1 int8_sr=1 grad_stream=0", "train_grad_ckpt": 1, "train_micro_bsz": 2, "train_opt": "adamw", "train_steps": 120, "train_zero_cut": "ns", "vocab_map": "", "vocab_size": 65536, "warmup_steps": 267, "world": 2}
+[setup] 30 files under /kaggle/working/sow22
+
+########## 0. the card ##########
+[14:22:45] $ nvcc --version | tail -2
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+[14:22:45] $ nvidia-smi -L
+GPU 0: Tesla T4 (UUID: GPU-fb0415fb-6c25-6f2d-b671-d53c11f7c7ca)
+GPU 1: Tesla T4 (UUID: GPU-c3354b8c-c825-637e-713b-112e43852793)
+[14:22:45] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, Tesla T4, 15360 MiB
+1, Tesla T4, 15360 MiB
+[14:22:45] $ nproc; grep -c ^processor /proc/cpuinfo
+4
+4
+[14:22:45] $ free -g | head -2
+               total        used        free      shared  buff/cache   available
+Mem:              31           1          26           0           4          30
+[14:22:45] $ df -h /dev/shm | tail -1
+shm              14G     0   14G   0% /dev/shm
+
+########## 1. build for sm_75 ##########
+[14:22:45] $ make SM=75 -j2 PTXASV=0 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/wkv7.cu -o src/wkv7.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/model.cu -o src/model.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/adamw.cu -o src/adamw.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/muon.cu -o src/muon.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/adafactor.cu -o src/adafactor.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/ddp.cu -o src/ddp.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc -c src/vocab.cu -o src/vocab.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall  -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+[14:23:15] $ make SM=75 -j2 vocab_check
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc src/vocab.cu tests/vocab_check.cu -o build/vocab_check -L/usr/local/cuda/lib64
+ptxas info    : 0 bytes gmem
+ptxas info    : 0 bytes gmem
+[14:23:22] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_75.cubin
+ELF file    2: sow_train.2.sm_75.cubin
+ELF file    3: sow_train.3.sm_75.cubin
+ELF file    4: sow_train.4.sm_75.cubin
+ELF file    5: sow_train.5.sm_75.cubin
+ELF file    6: sow_train.6.sm_75.cubin
+ELF file    7: sow_train.7.sm_75.cubin
+ELF file    8: sow_train.8.sm_75.cubin
+ELF file    9: sow_train.9.sm_75.cubin
+ELF file   10: sow_train.10.sm_75.cubin
+ELF file   11: sow_train.11.sm_75.cubin
+ELF file   12: sow_train.12.sm_75.cubin
+[build] SASS arches present: ['sm_75']
+
+########## 2. VRAM budget the engine is asking for ##########
+[14:23:22] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin ctx_len=1024 micro_bsz=2 grad_ckpt=1
+
+=== sow-math 2.2 — plan (host only: nothing below allocated a device buffer) ===
+model      : L=12  D=768  heads=12  head_size=64  V=65536  ffn=3072  ctx=1024  chunk=16  bitnet=1  grad_ckpt=1
+           : world=1  micro_bsz=2  accum=1  ce_chunk=512  opt=adamw
+params     : 191084544  (~0.19 B)  matrices Muon takes: 84934656 (44.4%)
+peak/rank  : weight+grad+state     2.85   [4.00 + 4.00 + 8.00 B/param, weight in 1 shard(s)]
+             block live            0.53   (alpha=77.7 + L*gamma+resident=12) x u=0.0059 GiB
+             Weff (all 6 mats)     0.03   fp32, materialised per call by ternary_linear
+             CE 3 x [chunk,V]      0.38   chunk=512 V=65536
+             s_ chunk states       0.01   T/chunk=64 x H x N x N
+             TOTAL                 3.79 GiB/rank
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [built]   world=2 data parallel + ZeRO-1        => 2 ranks over /dev/shm (no NCCL, no P2P),
+            half the Adam state per card (16 -> 12 B/param): -0.71 GB/rank measured on 2xT4.
+            Speed, measured against the FLOOR THAT MATCHES: one rank at the same per-rank
+            shape is 2.07 kt/s, two ranks are 3.84 => 1.85x, 93 % of ideal, and the price of
+            coordinating is 213,7 ms of a 3.176,9 ms step (runs/kaggle-overlap-t4.log, `w1`).
+            The older "2.09 vs 2.23" (runs/kaggle-dp1-t4x2.log) compared two different shapes.
+  [built]   opt=muon (Muon on the matrices)       => 8 B -> 4 B of state on the matrix part,
+            at 15 fp32 GEMMs per matrix per step. Newton-Schulz once per matrix, on the rank
+            that owns it; measured in README.md.
+  [built]   opt=adafactor (P3 item 3)             => the matrices' 4 B/param buffer becomes
+            (rows+cols) fp32 = 0,0031 B/param over the whole parameter vector, so ~25,4 GiB/rank
+            less state at 13B and no extra rung needed under the ladder's `s` term. It replaces
+            AdamW on the non-matrices too, not only Muon: one optimizer for every leaf is what
+            the published number prices, and scripts/memmodel.py's adafactor_bytes() is the same
+            arithmetic. What it gives up is the orthogonalisation — adafactor.h records why
+            that is the right trade at 191 M tokens and why 2.0's blend could not be ported.
+  [built]   resume carries the data position      => Dataset::advance() walks the sampler
+            step0*accum windows forward, so two sessions in a row eat two disjoint halves
+            of the corpus instead of replaying the first one's windows.
+  [built]   corpus ids checked against V          => Dataset::open() reads the first 1 M
+            tokens plus 128 probes spread over the rest, and refuses the file when an
+            id >= vocab_size. The probe count is capped on purpose: each probe past the
+            head is a random 4 KB page, ~275 ms cold on the Kaggle mount, and a fixed
+            stride would bill ~140 of them to this corpus. Under data_warm=1 the pages
+            are already resident, so the check costs what a prefault pass costs: nothing
+            extra. The embedding reads AND scatter-writes by id, so an out-of-range id
+            tramples whichever tensor lives past the table: a huge gradient on an
+            unrelated parameter and a session that does not reproduce itself, with
+            nothing printed anywhere.
+            The map is ported: vocab_map=<2.1 .npz>|auto renumbers the ids in the sampler
+            itself, so a `compact` corpus (65536 -> 221) trains at V=221 — 90.760.704 params,
+            the number 2.1's RUNS.md cites — instead of needing a vocab above 41693. The reader
+            is in-tree (ZIP + DEFLATE + .npy, no zlib: Kaggle's image has no `-lz` symlink),
+            and every checkpoint writes <ckpt>.vmap with the map's mode, sha1 and counts, so a
+            resume onto a different map exits 2 instead of quietly retraining a shuffled table.
+  [built]   overlap=1 bucketed exchange            => staging copies on a second stream, a
+            ring of `ring` positions per rank and publish/consume counters in place of the
+            window barriers. reduce_grads() returns once the last window is ENQUEUED,
+            so a block's gradients ship while backward walks the block under it (needs
+            grad_ckpt=1 for the release points; win_mb= sizes a window).
+            Measured at L4/D256/V4096 accum=2 on ONE shared card (the worst case, because a
+            copy competes with the compute it is meant to hide): exchange+norm host time
+            45,4 -> 29,3 ms and the step 77,1 -> 67,2 ms, 11 windows x 1 MB each. Losses
+            identical to overlap=0 and to the pre-pipeline binary.
+            Measured on 2xT4 (runs/kaggle-overlap-t4.log, 6144 tok/rank-step, 40 steps/arm):
+            +1,9 % kt/s (3,77 -> 3,84). The schedule changed, the budget did not — STAGE_ELEMS
+            is 32 MB split across ranks AND ring slots, so a deeper ring only shrinks the
+            window: early fraction ~= ring/(ring*23) = 1/23 for every ring.
+            Both arms have now run on two REAL cards (runs/kaggle-dpres-t4.log, 191 M params,
+            corpus attached, 40 steps/arm, kt/s at step 40): overlap=0 4,01 | ring=2 4,07
+            (+1,5 %) | ring=8 4,18 (+4,2 %) | ring=23 win_mb=16 4,15 (+3,5 %). The budget arm
+            behaves exactly as the dev box said it would — 23 of 23 windows leave early on
+            BOTH ranks and rank 0's counter wait falls 345,6 -> 128,3 ms/step — and that is
+            worth nothing more end-to-end than the free ring=8, because the wait it takes off
+            rank 0 is the wait rank 1 is now holding (368,3 ms). A step is coupled: overlap
+            changes WHO waits, not the total. Defaults moved to overlap=auto (on under
+            world>1 + grad_ckpt=1) and ring=8, the arm that paid without buying pinned bytes.
+  [missing] gather-side overlap                    => the other half of the bytes cannot be
+            hidden this way: the weights it carries are the ones the NEXT step's forward
+            reads, so there is no compute left to ride along with. Only fewer waits (bigger
+            windows, or a rank that steps while the other still copies) can shorten it.
+  [built]   data_warm=1|2 corpus pre-read            => the biggest line in that table was
+            not the exchange but `data`: 255-790 ms/step with host==gpu, the card idle
+            while the host takes page faults on the dataset mount. warm=1 touches every
+            page once sequentially, warm=2 keeps the corpus in RAM. Measured on 2xT4
+            (runs/kaggle-datawarm-t4.log): the mount reads 277 MB at 1,9 MB/s = 139 s of
+            prefault, and it buys back 1,45 s/step -> 2,99 to 4,2 kt/s at accum=3.
+  [built]   pin_h2d=1 pinned H2D staging             => ids and CE targets used to cross by
+            a blocking cudaMemcpy from pageable memory — a rendezvous, not a copy: the call
+            returns once the DMA has run, and the DMA waits for everything queued ahead of
+            it. On the 3060 at the deployed shape that put the tail of micro-batch a-1's
+            backward inside `data`: 197.8 -> 0.6 ms host per step, and the step did NOT
+            shorten (1556.6 -> 1565.2 ms) because the wait only moved to the next blocking
+            sync, the loss readback (`fwd` host 386 -> 586 against `fwd` gpu 386 -> 388).
+            A saturated card has nothing to win — and the T4 pair is saturated too: leg 5f
+            ran both paths in one session on the same two cards (runs/kaggle-h2dpin-t4.log),
+            `data` 320,7/0,2 -> 0,4/0,1 host/gpu while `fwd` host 634,9 -> 955,2 against
+            `fwd` gpu 634,8 -> 634,0; the step went 2850,7 -> 2869,8 ms (+0,7 %), 4,33 ->
+            4,20 kt/s. The 1075 ms of GPU per 2668 ms step that made the other reading look
+            true was the OLD gpu column: one event pair per phase, so at accum=3 only the
+            last micro-batch window survived. With a pair per bracketing, both logs' gpu
+            columns sum to 100 % of the step. pin_h2d relabels columns, it does not cut time.
+  [built]   opt=muon at world=2                    => no matrix is ever split: the cut moves
+            to the nearest element outside every one of them. That is a CORRECTNESS rule,
+            not a balance rule — at this shape the whole midpoint falls outside every matrix
+            (emb+head are the tail of the checkpoint order and Muon does not take them), so
+            the plain cut leaves rank 0 ALL the Newton-Schulz: 72 of 72, apply 577.5 ms GPU
+            vs 10.8 ms on rank 1 (2xT4 at this shape; 312/17 ms on the 3060). zero_cut=ns
+            moves the cut to the matrix boundary that balances that ARITHMETIC (~min^2*max)
+            instead of the bytes: it splits apply 280.3/274.8 and buys +8.7 % kt/s. The price
+            is bytes -- one rank then pushes the LARGER half each phase (556 vs 364 MB) --
+            and that price did not land as time: reduce+gather host over both ranks FELL
+            23 %, because at ring=1 those two columns measure WAITING, not copying.
+            runs/kaggle-muon-dp-t4.log has the five arms on one card pair.
+            The LONG run says the cut is not only fast: 8800 steps at world=2 zero_cut=ns =
+            108.1M tokens in 7.96 h on 2xT4 scores 116/500 --bitnet, 116/118 inside the +-
+            999 band, where 2.1 needed 145.5M tokens for 118/500 and this engine's own AdamW
+            run had 12/500 at 54.1M. Two variables moved together (opt AND global batch), so
+            that is a different recipe, not an A/B — and its cosine was cut at 75 % of its
+            travel because exit_tokens still says 144953856: the LR tail was hot at 1.42e-04.
+            That silence is what the [lr] line at startup now refuses to repeat, and the
+            harness derives the horizon from train_steps (scripts/kaggle_push.py).
+            runs/kaggle-muon-qual-t4.log.
+  [built]   int8 ternary master (P3 item 1)       => 4 B -> 1 B/param on the six backbone
+            matrices per block (+ one fp32 row scale per row = 9*L*C floats), with the ternary
+            projection still at forward time. Quantised/streamed GRADIENTS are 2b-ii.
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 5d. world=2 save at step 15, resume to step 40 (both T4) ##########
+[14:23:30] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin world=2 opt=adamw muon_lr=30 int8_master=1 int8_sr=1 grad_stream=0 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=491520 out_dir=/kaggle/working/sow22/dpres_ref steps=40 save_every=0 log_every=1
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[ddp] rank 1/2 on /sow22-373: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[ddp] rank 0/2 on /sow22-373: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] warm=1 over 277.5 MB in 1.95 s (142.3 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+[lr] !! exit_tokens=491520 sits at or before the end of the warmup (3280896 tokens = 267 steps x 12288): prog stays 0, so this schedule anneals nothing -- lr is the ramp alone. Pass exit_tokens beyond the plan's travel, or warmup_steps=0 if a bare ramp is what you want.
+        [r1] step      1 loss=11.2340  vram 3.21 GB
+[step      1] loss=11.2287 (ema 11.2287)  lr=6.00e-06  gnorm=1412.610  4.61 kt/s  vram 3.36 GB  graph 1.90 GB (peak 2.67)  buf 10434 hit 10409  xchg 79+61 ms reduce+gather
+        [r1] step      2 loss=7.8265  vram 3.21 GB
+[step      2] loss=7.8178 (ema 10.8876)  lr=8.22e-06  gnorm=1002.381  4.82 kt/s  vram 3.39 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step      3 loss=6.7401  vram 3.21 GB
+[step      3] loss=6.7509 (ema 10.4740)  lr=1.04e-05  gnorm=850.066  4.78 kt/s  vram 3.39 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step      4 loss=5.5297  vram 3.21 GB
+[step      4] loss=5.5455 (ema 9.9811)  lr=1.27e-05  gnorm=489.787  4.78 kt/s  vram 3.42 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step      5 loss=4.8121  vram 3.21 GB
+[step      5] loss=4.8129 (ema 9.4643)  lr=1.49e-05  gnorm=279.265  4.75 kt/s  vram 3.46 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step      6 loss=4.4194  vram 3.21 GB
+[step      6] loss=4.4449 (ema 8.9624)  lr=1.71e-05  gnorm=173.311  4.73 kt/s  vram 3.46 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 80+62 ms reduce+gather
+        [r1] step      7 loss=4.1726  vram 3.21 GB
+[step      7] loss=4.1643 (ema 8.4826)  lr=1.93e-05  gnorm=129.350  4.70 kt/s  vram 3.46 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step      8 loss=3.9868  vram 3.21 GB
+[step      8] loss=4.0104 (ema 8.0353)  lr=2.16e-05  gnorm=128.964  4.69 kt/s  vram 3.49 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step      9 loss=3.8767  vram 3.21 GB
+[step      9] loss=3.8636 (ema 7.6182)  lr=2.38e-05  gnorm=88.947  4.67 kt/s  vram 3.49 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step     10 loss=3.7810  vram 3.21 GB
+[step     10] loss=3.7682 (ema 7.2332)  lr=2.60e-05  gnorm=52.316  4.66 kt/s  vram 3.52 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step     11 loss=3.6982  vram 3.21 GB
+[step     11] loss=3.7066 (ema 6.8805)  lr=2.82e-05  gnorm=40.610  4.63 kt/s  vram 3.52 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step     12 loss=3.6520  vram 3.21 GB
+[step     12] loss=3.6507 (ema 6.5575)  lr=3.05e-05  gnorm=32.028  4.60 kt/s  vram 3.55 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 79+62 ms reduce+gather
+        [r1] step     13 loss=3.6200  vram 3.21 GB
+[step     13] loss=3.5969 (ema 6.2615)  lr=3.27e-05  gnorm=28.589  4.58 kt/s  vram 3.58 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 78+62 ms reduce+gather
+        [r1] step     14 loss=3.5631  vram 3.21 GB
+[step     14] loss=3.5845 (ema 5.9938)  lr=3.49e-05  gnorm=30.288  4.56 kt/s  vram 3.58 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 77+62 ms reduce+gather
+        [r1] step     15 loss=3.5599  vram 3.21 GB
+[step     15] loss=3.5377 (ema 5.7482)  lr=3.71e-05  gnorm=23.164  4.52 kt/s  vram 3.61 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 77+62 ms reduce+gather
+        [r1] step     16 loss=3.5308  vram 3.21 GB
+[step     16] loss=3.5336 (ema 5.5267)  lr=3.94e-05  gnorm=21.184  4.51 kt/s  vram 3.61 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 78+62 ms reduce+gather
+        [r1] step     17 loss=3.4915  vram 3.21 GB
+[step     17] loss=3.4974 (ema 5.3238)  lr=4.16e-05  gnorm=22.191  4.46 kt/s  vram 3.64 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 75+62 ms reduce+gather
+        [r1] step     18 loss=3.4839  vram 3.21 GB
+[step     18] loss=3.4831 (ema 5.1397)  lr=4.38e-05  gnorm=20.017  4.45 kt/s  vram 3.64 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     19 loss=3.4775  vram 3.21 GB
+[step     19] loss=3.4510 (ema 4.9708)  lr=4.60e-05  gnorm=13.627  4.43 kt/s  vram 3.67 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     20 loss=3.4450  vram 3.21 GB
+[step     20] loss=3.4596 (ema 4.8197)  lr=4.83e-05  gnorm=17.402  4.43 kt/s  vram 3.67 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     21 loss=3.4043  vram 3.21 GB
+[step     21] loss=3.3869 (ema 4.6764)  lr=5.05e-05  gnorm=13.389  4.38 kt/s  vram 3.67 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     22 loss=3.3698  vram 3.21 GB
+[step     22] loss=3.3694 (ema 4.5457)  lr=5.27e-05  gnorm=13.776  4.35 kt/s  vram 3.67 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     23 loss=3.3600  vram 3.21 GB
+[step     23] loss=3.3420 (ema 4.4254)  lr=5.49e-05  gnorm=13.078  4.36 kt/s  vram 3.67 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     24 loss=3.3054  vram 3.21 GB
+[step     24] loss=3.3046 (ema 4.3133)  lr=5.72e-05  gnorm=11.534  4.36 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     25 loss=3.2808  vram 3.21 GB
+[step     25] loss=3.2650 (ema 4.2084)  lr=5.94e-05  gnorm=9.927  4.32 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+61 ms reduce+gather
+        [r1] step     26 loss=3.2251  vram 3.21 GB
+[step     26] loss=3.1951 (ema 4.1071)  lr=6.16e-05  gnorm=8.501  4.29 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+65 ms reduce+gather
+        [r1] step     27 loss=3.1884  vram 3.21 GB
+[step     27] loss=3.1875 (ema 4.0152)  lr=6.38e-05  gnorm=11.254  4.30 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     28 loss=3.1376  vram 3.21 GB
+[step     28] loss=3.1475 (ema 3.9284)  lr=6.61e-05  gnorm=10.645  4.27 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     29 loss=3.0673  vram 3.21 GB
+[step     29] loss=3.0928 (ema 3.8448)  lr=6.83e-05  gnorm=13.672  4.26 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     30 loss=3.0159  vram 3.21 GB
+[step     30] loss=3.0214 (ema 3.7625)  lr=7.05e-05  gnorm=24.450  4.21 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     31 loss=2.9708  vram 3.21 GB
+[step     31] loss=2.9522 (ema 3.6815)  lr=7.27e-05  gnorm=28.405  4.18 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     32 loss=2.8754  vram 3.21 GB
+[step     32] loss=2.8862 (ema 3.6019)  lr=7.50e-05  gnorm=35.058  4.17 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     33 loss=2.8299  vram 3.21 GB
+[step     33] loss=2.8401 (ema 3.5258)  lr=7.72e-05  gnorm=17.571  4.18 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 75+62 ms reduce+gather
+        [r1] step     34 loss=2.7827  vram 3.21 GB
+[step     34] loss=2.7636 (ema 3.4495)  lr=7.94e-05  gnorm=20.222  4.15 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     35 loss=2.7377  vram 3.21 GB
+[step     35] loss=2.7456 (ema 3.3791)  lr=8.16e-05  gnorm=47.215  4.10 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     36 loss=2.6901  vram 3.21 GB
+[step     36] loss=2.7008 (ema 3.3113)  lr=8.39e-05  gnorm=15.981  4.12 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     37 loss=2.6362  vram 3.21 GB
+[step     37] loss=2.6475 (ema 3.2449)  lr=8.61e-05  gnorm=12.720  4.10 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 75+62 ms reduce+gather
+        [r1] step     38 loss=2.5948  vram 3.21 GB
+[step     38] loss=2.6069 (ema 3.1811)  lr=8.83e-05  gnorm=18.712  4.13 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     39 loss=2.5528  vram 3.21 GB
+[step     39] loss=2.5382 (ema 3.1168)  lr=9.05e-05  gnorm=21.423  4.18 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+        [r1] step     40 loss=2.5028  vram 3.21 GB
+[step     40] loss=2.4963 (ema 3.0548)  lr=9.28e-05  gnorm=12.828  4.18 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+[ckpt] saved /kaggle/working/sow22/dpres_ref/sow-final.pt + /kaggle/working/sow22/dpres_ref/sow-final.pt.dsam.r0
+[14:25:29] $ rm -rf /kaggle/working/sow22/dpres_ref
+[14:25:29] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin world=2 opt=adamw muon_lr=30 int8_master=1 int8_sr=1 grad_stream=0 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=491520 out_dir=/kaggle/working/sow22/dpres_ref2 steps=40 save_every=0 log_every=1
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[ddp] rank 0/2 on /sow22-382: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-382: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] warm=1 over 277.5 MB in 0.02 s (16892.9 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+[lr] !! exit_tokens=491520 sits at or before the end of the warmup (3280896 tokens = 267 steps x 12288): prog stays 0, so this schedule anneals nothing -- lr is the ramp alone. Pass exit_tokens beyond the plan's travel, or warmup_steps=0 if a bare ramp is what you want.
+        [r1] step      1 loss=11.2340  vram 3.21 GB
+[step      1] loss=11.2287 (ema 11.2287)  lr=6.00e-06  gnorm=1412.610  4.33 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10434 hit 10409  xchg 86+69 ms reduce+gather
+        [r1] step      2 loss=7.8265  vram 3.21 GB
+[step      2] loss=7.8178 (ema 10.8876)  lr=8.22e-06  gnorm=1002.381  4.29 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step      3 loss=6.7401  vram 3.21 GB
+[step      3] loss=6.7509 (ema 10.4740)  lr=1.04e-05  gnorm=850.066  4.26 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step      4 loss=5.5297  vram 3.21 GB
+[step      4] loss=5.5455 (ema 9.9811)  lr=1.27e-05  gnorm=489.789  4.26 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step      5 loss=4.8121  vram 3.21 GB
+[step      5] loss=4.8129 (ema 9.4643)  lr=1.49e-05  gnorm=279.268  4.32 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step      6 loss=4.4194  vram 3.21 GB
+[step      6] loss=4.4449 (ema 8.9624)  lr=1.71e-05  gnorm=173.313  4.26 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step      7 loss=4.1726  vram 3.21 GB
+[step      7] loss=4.1643 (ema 8.4826)  lr=1.93e-05  gnorm=129.360  4.26 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step      8 loss=3.9869  vram 3.21 GB
+[step      8] loss=4.0104 (ema 8.0353)  lr=2.16e-05  gnorm=128.984  4.27 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step      9 loss=3.8768  vram 3.21 GB
+[step      9] loss=3.8636 (ema 7.6182)  lr=2.38e-05  gnorm=88.934  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     10 loss=3.7810  vram 3.21 GB
+[step     10] loss=3.7682 (ema 7.2332)  lr=2.60e-05  gnorm=52.268  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     11 loss=3.6981  vram 3.21 GB
+[step     11] loss=3.7066 (ema 6.8805)  lr=2.82e-05  gnorm=40.606  4.21 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+71 ms reduce+gather
+        [r1] step     12 loss=3.6520  vram 3.21 GB
+[step     12] loss=3.6507 (ema 6.5575)  lr=3.05e-05  gnorm=32.028  4.18 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     13 loss=3.6201  vram 3.21 GB
+[step     13] loss=3.5969 (ema 6.2615)  lr=3.27e-05  gnorm=28.577  4.18 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     14 loss=3.5631  vram 3.21 GB
+[step     14] loss=3.5845 (ema 5.9938)  lr=3.49e-05  gnorm=30.340  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     15 loss=3.5599  vram 3.21 GB
+[step     15] loss=3.5378 (ema 5.7482)  lr=3.71e-05  gnorm=23.134  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     16 loss=3.5308  vram 3.21 GB
+[step     16] loss=3.5335 (ema 5.5267)  lr=3.94e-05  gnorm=21.148  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     17 loss=3.4916  vram 3.21 GB
+[step     17] loss=3.4974 (ema 5.3238)  lr=4.16e-05  gnorm=22.144  4.18 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     18 loss=3.4840  vram 3.21 GB
+[step     18] loss=3.4831 (ema 5.1397)  lr=4.38e-05  gnorm=19.788  4.21 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     19 loss=3.4773  vram 3.21 GB
+[step     19] loss=3.4513 (ema 4.9709)  lr=4.60e-05  gnorm=13.407  4.18 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     20 loss=3.4449  vram 3.21 GB
+[step     20] loss=3.4598 (ema 4.8198)  lr=4.83e-05  gnorm=17.248  4.18 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     21 loss=3.4043  vram 3.21 GB
+[step     21] loss=3.3865 (ema 4.6764)  lr=5.05e-05  gnorm=13.126  4.21 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     22 loss=3.3703  vram 3.21 GB
+[step     22] loss=3.3696 (ema 4.5457)  lr=5.27e-05  gnorm=13.781  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+71 ms reduce+gather
+        [r1] step     23 loss=3.3602  vram 3.21 GB
+[step     23] loss=3.3416 (ema 4.4253)  lr=5.49e-05  gnorm=13.032  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     24 loss=3.3050  vram 3.21 GB
+[step     24] loss=3.3045 (ema 4.3133)  lr=5.72e-05  gnorm=11.460  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     25 loss=3.2805  vram 3.21 GB
+[step     25] loss=3.2649 (ema 4.2084)  lr=5.94e-05  gnorm=9.859  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     26 loss=3.2253  vram 3.21 GB
+[step     26] loss=3.1944 (ema 4.1070)  lr=6.16e-05  gnorm=8.247  4.23 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     27 loss=3.1883  vram 3.21 GB
+[step     27] loss=3.1862 (ema 4.0149)  lr=6.38e-05  gnorm=11.071  4.23 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     28 loss=3.1373  vram 3.21 GB
+[step     28] loss=3.1468 (ema 3.9281)  lr=6.61e-05  gnorm=10.278  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     29 loss=3.0658  vram 3.21 GB
+[step     29] loss=3.0924 (ema 3.8445)  lr=6.83e-05  gnorm=13.282  4.23 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     30 loss=3.0131  vram 3.21 GB
+[step     30] loss=3.0200 (ema 3.7621)  lr=7.05e-05  gnorm=23.290  4.23 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+71 ms reduce+gather
+        [r1] step     31 loss=2.9727  vram 3.21 GB
+[step     31] loss=2.9533 (ema 3.6812)  lr=7.27e-05  gnorm=33.483  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+69 ms reduce+gather
+        [r1] step     32 loss=2.8775  vram 3.21 GB
+[step     32] loss=2.8896 (ema 3.6021)  lr=7.50e-05  gnorm=38.334  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     33 loss=2.8356  vram 3.21 GB
+[step     33] loss=2.8444 (ema 3.5263)  lr=7.72e-05  gnorm=25.036  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     34 loss=2.8038  vram 3.21 GB
+[step     34] loss=2.7860 (ema 3.4523)  lr=7.94e-05  gnorm=73.462  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     35 loss=2.7510  vram 3.21 GB
+[step     35] loss=2.7571 (ema 3.3827)  lr=8.16e-05  gnorm=21.743  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     36 loss=2.7186  vram 3.21 GB
+[step     36] loss=2.7385 (ema 3.3183)  lr=8.39e-05  gnorm=76.724  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     37 loss=2.6643  vram 3.21 GB
+[step     37] loss=2.6781 (ema 3.2543)  lr=8.61e-05  gnorm=41.564  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+71 ms reduce+gather
+        [r1] step     38 loss=2.6280  vram 3.21 GB
+[step     38] loss=2.6417 (ema 3.1930)  lr=8.83e-05  gnorm=23.168  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     39 loss=2.5882  vram 3.21 GB
+[step     39] loss=2.5707 (ema 3.1308)  lr=9.05e-05  gnorm=20.591  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+        [r1] step     40 loss=2.5416  vram 3.21 GB
+[step     40] loss=2.5392 (ema 3.0716)  lr=9.28e-05  gnorm=20.265  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+[ckpt] saved /kaggle/working/sow22/dpres_ref2/sow-final.pt + /kaggle/working/sow22/dpres_ref2/sow-final.pt.dsam.r0
+[14:27:31] $ rm -rf /kaggle/working/sow22/dpres_ref2
+[14:27:31] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin world=2 opt=adamw muon_lr=30 int8_master=1 int8_sr=1 grad_stream=0 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=491520 out_dir=/kaggle/working/sow22/dpres_split steps=15 save_every=15 log_every=1
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[ddp] rank 1/2 on /sow22-391: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[ddp] rank 0/2 on /sow22-391: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] warm=1 over 277.5 MB in 0.02 s (17180.0 MB/s) — every page touched once, sequentially
+[train] bsz=2 ctx=1024 accum=3 steps=15  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+[lr] !! exit_tokens=491520 sits at or before the end of the warmup (3280896 tokens = 267 steps x 12288): prog stays 0, so this schedule anneals nothing -- lr is the ramp alone. Pass exit_tokens beyond the plan's travel, or warmup_steps=0 if a bare ramp is what you want.
+        [r1] step      1 loss=11.2340  vram 3.21 GB
+[step      1] loss=11.2287 (ema 11.2287)  lr=6.00e-06  gnorm=1412.610  4.30 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10434 hit 10409  xchg 94+73 ms reduce+gather
+        [r1] step      2 loss=7.8265  vram 3.21 GB
+[step      2] loss=7.8177 (ema 10.8876)  lr=8.22e-06  gnorm=1002.381  4.22 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+73 ms reduce+gather
+        [r1] step      3 loss=6.7401  vram 3.21 GB
+[step      3] loss=6.7509 (ema 10.4740)  lr=1.04e-05  gnorm=850.067  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step      4 loss=5.5297  vram 3.21 GB
+[step      4] loss=5.5455 (ema 9.9811)  lr=1.27e-05  gnorm=489.786  4.20 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step      5 loss=4.8121  vram 3.21 GB
+[step      5] loss=4.8129 (ema 9.4643)  lr=1.49e-05  gnorm=279.264  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step      6 loss=4.4194  vram 3.21 GB
+[step      6] loss=4.4449 (ema 8.9624)  lr=1.71e-05  gnorm=173.307  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step      7 loss=4.1726  vram 3.21 GB
+[step      7] loss=4.1643 (ema 8.4825)  lr=1.93e-05  gnorm=129.336  4.14 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step      8 loss=3.9869  vram 3.21 GB
+[step      8] loss=4.0105 (ema 8.0353)  lr=2.16e-05  gnorm=129.028  4.14 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step      9 loss=3.8768  vram 3.21 GB
+[step      9] loss=3.8636 (ema 7.6182)  lr=2.38e-05  gnorm=89.113  4.12 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step     10 loss=3.7811  vram 3.21 GB
+[step     10] loss=3.7683 (ema 7.2332)  lr=2.60e-05  gnorm=52.354  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step     11 loss=3.6982  vram 3.21 GB
+[step     11] loss=3.7066 (ema 6.8805)  lr=2.82e-05  gnorm=40.609  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+73 ms reduce+gather
+        [r1] step     12 loss=3.6520  vram 3.21 GB
+[step     12] loss=3.6507 (ema 6.5575)  lr=3.05e-05  gnorm=31.997  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step     13 loss=3.6200  vram 3.21 GB
+[step     13] loss=3.5969 (ema 6.2615)  lr=3.27e-05  gnorm=28.525  4.18 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+73 ms reduce+gather
+        [r1] step     14 loss=3.5630  vram 3.21 GB
+[step     14] loss=3.5844 (ema 5.9938)  lr=3.49e-05  gnorm=30.119  4.21 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+        [r1] step     15 loss=3.5599  vram 3.21 GB
+[step     15] loss=3.5377 (ema 5.7482)  lr=3.71e-05  gnorm=23.149  4.20 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+[ckpt] saved /kaggle/working/sow22/dpres_split/ckpt_last.pt + /kaggle/working/sow22/dpres_split/ckpt_last.pt.r{0,1}.swod + /kaggle/working/sow22/dpres_split/ckpt_last.pt.dsam.r0
+[ckpt] saved /kaggle/working/sow22/dpres_split/sow-final.pt + /kaggle/working/sow22/dpres_split/sow-final.pt.dsam.r0
+[14:28:22] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin world=2 opt=adamw muon_lr=30 int8_master=1 int8_sr=1 grad_stream=0 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=491520 out_dir=/kaggle/working/sow22/dpres_resume resume=/kaggle/working/sow22/dpres_split/ckpt_last.pt steps=25 save_every=0 log_every=1
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=12 D=768 V=65536 ...[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+ 191084544 params (191.08 M)
+[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[ddp] rank 1/2 on /sow22-398: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[ddp] rank 0/2 on /sow22-398: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[resume] from /kaggle/working/sow22/dpres_split/ckpt_last.pt at step=15 tokens=184320
+[resume] rank 0 optimizer shard 399/399 slices from /kaggle/working/sow22/dpres_split/ckpt_last.pt.r0.swod, adam_step=15
+[resume] optimizer shards: /kaggle/working/sow22/dpres_split/ckpt_last.pt.r0.swod + /kaggle/working/sow22/dpres_split/ckpt_last.pt.r1.swod
+[data] warm=1 over 277.5 MB in 0.02 s (15489.2 MB/s) — every page touched once, sequentially
+[data] sampler position restored from /kaggle/working/sow22/dpres_split/ckpt_last.pt.dsam.r0 (45 sample() calls, resume at step 15) -- no replay
+[train] bsz=2 ctx=1024 accum=3 steps=25  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+[lr] !! exit_tokens=491520 sits at or before the end of the warmup (3280896 tokens = 267 steps x 12288): prog stays 0, so this schedule anneals nothing -- lr is the ramp alone. Pass exit_tokens beyond the plan's travel, or warmup_steps=0 if a bare ramp is what you want.
+[resume] rank 1 optimizer shard 4/4 slices from /kaggle/working/sow22/dpres_split/ckpt_last.pt.r1.swod, adam_step=15
+        [r1] step     16 loss=3.5308  vram 3.21 GB
+[step     16] loss=3.5336 (ema 3.5336)  lr=3.94e-05  gnorm=21.180  3.57 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10434 hit 10409  xchg 621+56 ms reduce+gather
+        [r1] step     17 loss=3.4915  vram 3.21 GB
+[step     17] loss=3.4974 (ema 3.5299)  lr=4.16e-05  gnorm=21.964  4.37 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     18 loss=3.4840  vram 3.21 GB
+[step     18] loss=3.4831 (ema 3.5252)  lr=4.38e-05  gnorm=19.868  4.36 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     19 loss=3.4773  vram 3.21 GB
+[step     19] loss=3.4514 (ema 3.5179)  lr=4.60e-05  gnorm=13.317  4.29 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     20 loss=3.4450  vram 3.21 GB
+[step     20] loss=3.4598 (ema 3.5121)  lr=4.83e-05  gnorm=17.363  4.33 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     21 loss=3.4044  vram 3.21 GB
+[step     21] loss=3.3866 (ema 3.4995)  lr=5.05e-05  gnorm=13.179  4.29 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     22 loss=3.3703  vram 3.21 GB
+[step     22] loss=3.3696 (ema 3.4865)  lr=5.27e-05  gnorm=13.760  4.21 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     23 loss=3.3603  vram 3.21 GB
+[step     23] loss=3.3417 (ema 3.4720)  lr=5.49e-05  gnorm=13.080  4.20 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     24 loss=3.3050  vram 3.21 GB
+[step     24] loss=3.3046 (ema 3.4553)  lr=5.72e-05  gnorm=11.468  4.21 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     25 loss=3.2807  vram 3.21 GB
+[step     25] loss=3.2650 (ema 3.4363)  lr=5.94e-05  gnorm=9.883  4.15 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     26 loss=3.2252  vram 3.21 GB
+[step     26] loss=3.1943 (ema 3.4121)  lr=6.16e-05  gnorm=8.282  4.12 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     27 loss=3.1887  vram 3.21 GB
+[step     27] loss=3.1866 (ema 3.3895)  lr=6.38e-05  gnorm=11.056  4.20 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     28 loss=3.1366  vram 3.21 GB
+[step     28] loss=3.1462 (ema 3.3652)  lr=6.61e-05  gnorm=10.439  4.18 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     29 loss=3.0648  vram 3.21 GB
+[step     29] loss=3.0912 (ema 3.3378)  lr=6.83e-05  gnorm=13.620  4.21 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     30 loss=3.0136  vram 3.21 GB
+[step     30] loss=3.0204 (ema 3.3060)  lr=7.05e-05  gnorm=24.267  4.23 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     31 loss=2.9717  vram 3.21 GB
+[step     31] loss=2.9526 (ema 3.2707)  lr=7.27e-05  gnorm=32.019  4.26 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+56 ms reduce+gather
+        [r1] step     32 loss=2.8759  vram 3.21 GB
+[step     32] loss=2.8879 (ema 3.2324)  lr=7.50e-05  gnorm=35.567  4.26 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     33 loss=2.8327  vram 3.21 GB
+[step     33] loss=2.8413 (ema 3.1933)  lr=7.72e-05  gnorm=21.392  4.27 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     34 loss=2.7945  vram 3.21 GB
+[step     34] loss=2.7765 (ema 3.1516)  lr=7.94e-05  gnorm=57.789  4.27 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     35 loss=2.7460  vram 3.21 GB
+[step     35] loss=2.7511 (ema 3.1116)  lr=8.16e-05  gnorm=14.830  4.27 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     36 loss=2.6977  vram 3.21 GB
+[step     36] loss=2.7107 (ema 3.0715)  lr=8.39e-05  gnorm=16.017  4.27 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     37 loss=2.6393  vram 3.21 GB
+[step     37] loss=2.6544 (ema 3.0298)  lr=8.61e-05  gnorm=12.757  4.30 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     38 loss=2.6041  vram 3.21 GB
+[step     38] loss=2.6122 (ema 2.9880)  lr=8.83e-05  gnorm=20.166  4.30 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     39 loss=2.5646  vram 3.21 GB
+[step     39] loss=2.5475 (ema 2.9440)  lr=9.05e-05  gnorm=40.539  4.30 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+        [r1] step     40 loss=2.5176  vram 3.21 GB
+[step     40] loss=2.5119 (ema 2.9008)  lr=9.28e-05  gnorm=12.680  4.30 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+[ckpt] saved /kaggle/working/sow22/dpres_resume/sow-final.pt + /kaggle/working/sow22/dpres_resume/sow-final.pt.dsam.r0
+
+===== 5d: what each session wrote =====
+
+----- arm ref (rc=0) -----
+   [build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+   [ddp] rank 0/2 on /sow22-373: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+   [dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+   [train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+   [ckpt] saved /kaggle/working/sow22/dpres_ref/sow-final.pt + /kaggle/working/sow22/dpres_ref/sow-final.pt.dsam.r0
+   [step     40] loss=2.4963 (ema 3.0548)  lr=9.28e-05  gnorm=12.828  4.18 kt/s  vram 3.86 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 76+62 ms reduce+gather
+
+----- arm ref2 (rc=0) -----
+   [build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+   [ddp] rank 0/2 on /sow22-382: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+   [dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+   [train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+   [ckpt] saved /kaggle/working/sow22/dpres_ref2/sow-final.pt + /kaggle/working/sow22/dpres_ref2/sow-final.pt.dsam.r0
+   [step     40] loss=2.5392 (ema 3.0716)  lr=9.28e-05  gnorm=20.265  4.24 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 86+70 ms reduce+gather
+
+----- arm split (rc=0) -----
+   [build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+   [ddp] rank 0/2 on /sow22-391: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+   [dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+   [train] bsz=2 ctx=1024 accum=3 steps=15  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+   [ckpt] saved /kaggle/working/sow22/dpres_split/ckpt_last.pt + /kaggle/working/sow22/dpres_split/ckpt_last.pt.r{0,1}.swod + /kaggle/working/sow22/dpres_split/ckpt_last.pt.dsam.r0
+   [ckpt] saved /kaggle/working/sow22/dpres_split/sow-final.pt + /kaggle/working/sow22/dpres_split/sow-final.pt.dsam.r0
+   [step     15] loss=3.5377 (ema 5.7482)  lr=3.71e-05  gnorm=23.149  4.20 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 94+74 ms reduce+gather
+
+----- arm resume (rc=0) -----
+   [build] L=12 D=768 V=65536 ...[int8] 72 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 84934656 params, weights 0.32 -> 0.08 GiB/rank (-0.24)
+   [ddp] rank 0/2 on /sow22-398: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+   [dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+   [resume] from /kaggle/working/sow22/dpres_split/ckpt_last.pt at step=15 tokens=184320
+   [resume] rank 0 optimizer shard 399/399 slices from /kaggle/working/sow22/dpres_split/ckpt_last.pt.r0.swod, adam_step=15
+   [resume] optimizer shards: /kaggle/working/sow22/dpres_split/ckpt_last.pt.r0.swod + /kaggle/working/sow22/dpres_split/ckpt_last.pt.r1.swod
+   [data] sampler position restored from /kaggle/working/sow22/dpres_split/ckpt_last.pt.dsam.r0 (45 sample() calls, resume at step 15) -- no replay
+   [train] bsz=2 ctx=1024 accum=3 steps=25  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+   [resume] rank 1 optimizer shard 4/4 slices from /kaggle/working/sow22/dpres_split/ckpt_last.pt.r1.swod, adam_step=15
+   [ckpt] saved /kaggle/working/sow22/dpres_resume/sow-final.pt + /kaggle/working/sow22/dpres_resume/sow-final.pt.dsam.r0
+   [step     40] loss=2.5119 (ema 2.9008)  lr=9.28e-05  gnorm=12.680  4.30 kt/s  vram 3.22 GB  graph 1.90 GB (peak 2.67)  buf 10032 hit 10032  xchg 71+57 ms reduce+gather
+
+----- the files the split arm left behind -----
+[14:29:41] $ ls -l /kaggle/working/sow22/dpres_split
+total 2488784
+-rw-r--r-- 1 root root 509882831 Nov  7 14:28 ckpt_last.pt
+-rw-r--r-- 1 root root      6413 Nov  7 14:28 ckpt_last.pt.dsam.r0
+-rw-r--r-- 1 root root      6436 Nov  7 14:28 ckpt_last.pt.dsam.r1
+-rw-r--r-- 1 root root 764353452 Nov  7 14:28 ckpt_last.pt.r0.swod
+-rw-r--r-- 1 root root 764338345 Nov  7 14:28 ckpt_last.pt.r1.swod
+-rw-r--r-- 1 root root 509882831 Nov  7 14:28 sow-final.pt
+-rw-r--r-- 1 root root      6413 Nov  7 14:28 sow-final.pt.dsam.r0
+-rw-r--r-- 1 root root       734 Nov  7 14:28 train_log.csv
+[dpres] FLOOR ref vs ref2 (same command, 2 processes, 40 steps): max |dloss| = 0.042900
+[dpres] PRE-CUT ref vs split (1..15): max |dloss| = 0.000100  <- must sit inside the floor; if it does not, the leg has no baseline to judge the resume by
+[dpres] POST-RESUME ref vs split+resume (16..40): max |dloss| = 0.015600 = 0.4x the floor
+[dpres] step 16 (first after the cut): |dloss| = 0.000000  <- a lost state JUMPS here; growth after a clean K+1 is the trajectory amplifying fp32, not the resume
+[dpres] 40 comparable steps (1..40) | max |dloss| = 0.015600 at step 40 (ref 2.4963 vs split+resume 2.5119) | step 40: ref 2.4963 vs 2.5119
+[dpres] limit = 4x floor = 0.171600 | first step over it: ref vs split+resume none, ref vs ref2 (CONTROL, no checkpoint) none
+[14:29:41] $ rm -rf /kaggle/working/sow22/dpres_*
+
+########## 7. summary (measured on Tesla T4) ##########
+[done] 416 s on the card
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 889185 bytes to __results__.html

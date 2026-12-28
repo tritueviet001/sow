@@ -1,0 +1,486 @@
+# sow-math 2.2 — exchange overlap TRÊN 2× T4, và cái knob hoá ra không phải `ring`
+#
+# Máy: Kaggle, 2× Tesla T4 (15.360 MiB mỗi card), CUDA 12.8, sm_75, 4 CPU, 31 GB RAM, /dev/shm 14 GB.
+# CHÚ Ý CẶP CARD: UUID ở đây là GPU-fab9f64c / GPU-91a0cfaa — CÁI THỨ BA, khác cả hai log trước
+# (`kaggle-phases-t4x2` = 35790b28/bc3f34e7, `kaggle-datawarm-t4` = f1dda5f9/a3f61e43). Số absolute
+# vì thế không so từng ms với log nào; chỉ cấu trúc và tỉ lệ mới so được.
+# Run: kernel `sow-math-22-overlap-t4`, ref `tritueviet/sow-math-22-overlap-t4`, 28/10/2026,
+#   554 s trên card (toàn bộ phiên, gồm build).
+# Lệnh:
+#   python3 scripts/kaggle_push.py --account 1 --slug sow-math-22-overlap-t4 \
+#     --dataset tritueviet/sow-math-add8m-data \
+#     --set world=2 --set phases=1 --set ovl=1 --set ovl_steps=40 --set ovl_ring=2,8 \
+#     --set do_gradcheck=0 --set do_ckpt_equiv=0 --set do_bench=0 --set do_eval=0 --set do_train=0
+# Shape: L12 D768 V65536 = 191.08 M, `micro_bsz=2 ctx_len=1024 accum=3 grad_ckpt=1` = 6.144
+#   token/rank·bước (world=2: 12.288 token/bước), `opt=adamw`, 40 bước mỗi nhánh, `phases=1`.
+#   Bốn nhánh của leg 5c: `x0` (overlap=0), `w1` (MỘT rank, không exchange), `x2` (ring=2), `x8` (ring=8).
+# THIẾU CỦA RUN NÀY: leg 5c không truyền `data=` nên cả bốn nhánh in `[data] synthetic tokens` —
+#   `data` vẫn ra ~303–331 ms (đúng cỡ của nhánh `syn`/`pf` ở log datawarm) nên các cột exchange so
+#   được với nhau, nhưng loss ở đây KHÔNG phải loss trên corpus, và `data_warm=1` trong dòng lệnh chỉ
+#   là chữ ký. Đã sửa `scripts/kaggle_push.py` (thêm `{darg}` vào leg 5c) ngay sau run này.
+#
+# BẢNG — cửa sổ `[phase]` CUỐI của mỗi nhánh (bước 31–40), host ms mỗi bước, cộng theo rank:
+#   nhánh  window × ring (pinned)   win/pha   sớm r0    sớm r1   r0 reduce+gather  c.wait r0  c.wait r1  bước ms   kt/s@40
+#   x0     16 MB × 1  (32 MB)          23        —         —        437,8              —          —        3345,1     3,77
+#   w1     không có exchange            —        —         —          0,1              —          —        2963,2     2,07
+#   x2      8 MB × 2  (32 MB)          46      4/46      2/46      389,2           380,0        712,4       3176,9     3,84
+#   x8      2 MB × 8  (32 MB)         183    16/183    8/183      379,2           365,2        586,1       3181,9     3,84
+#
+# KẾT LUẬN:
+#   1) **`w1` = 2.963,2 ms/bước · 2,07 kt/s** — con số mà §Nghiệm thu của Tracking C thiếu từ đầu.
+#      Hai rank cùng batch/rank đạt **3,84 kt/s** ⇒ **1,85×** một rank, tức **93 %** của mức lý tưởng
+#      2×. Cái giá của pha phối hợp là **213,7 ms/bước** (3176,9 − 2963,2) = **6,7 %** bước. Cổng
+#      bất biến vẫn giữ: `reduce 0,1 / gather 0,0` ở `w1`.
+#   2) MỘT NỬA CÁI LÃI ĐÓ KHÔNG PHẢI TỪ COMPUTE: `fwd 724,5 / bwd 1.722,5` của `w1` gần bằng rank 0
+#      của `x2` (`722,2 / 1.730,7`) — hai card không tính nhanh hơn, chúng tính *yên* hơn. Phần còn
+#      lại `w1` trả là `norm 165,2` host + `apply 1,2/22,5` + `sync 21,3`, trong khi world=2 chỉ
+#      `2,8 / 1,2/11,7 / 0,0`: ZeRO-1 chia đôi phần post-step, và `sync 21,3` của một rank là cái giá
+#      của việc không có ai để đẩy việc cho.
+#   3) **Overlap mua được 1,9 % trên T4 (3,77 → 3,84 kt/s), và lý do là cấu trúc chứ không phải lịch
+#      copy**: exchange host của rank 0 đúng là giảm (437,8 → 389,2 → 379,2 ms) nhưng số window đi
+#      sớm chỉ là **4/46** và **16/183** — ở máy dev ta từng thấy "11 of 11". Thủ phạm: ngân sách
+#      staging **cố định 32 MB** (`STAGE_ELEMS = 1<<23` floats, chia đôi cho hai rank rồi chia tiếp
+#      cho ring), nên `ring=8` không thêm byte đang bay mà chỉ **thu nhỏ** window: 2 MB × 183 window.
+#      Số sớm xấp xỉ bằng `ring` trong khi số window mỗi pha bằng `ring × 23` ⇒ **tỉ lệ sớm ≈ 1/23,
+#      không đổi theo ring**. Ring không phải knob; **byte-đang-bay mới là knob**.
+#   4) **Kiểm chứng lại trên máy này, đúng 191 M params** (RTX 3060, `ctx_len=128 micro_bsz=1
+#      accum=1`, 12 bước, hai rank chung một card — bốn nhánh nguyên văn ở cuối
+#      `runs/local-dp-overlap-3060.log`): `ring=2` → 2/46, `ring=8` → 8/183, và
+#      **`ring=23 win_mb=16` (region 736 MB pinned) → 23 of 23** — mọi window của bước đều đi trên
+#      điểm release, `counter wait` rơi từ **918,8 / 912,1 ms** (ring=2) xuống **451,8 / 397,4 ms**.
+#      Tức là tiên đoán ở bullet 3 đúng,
+#      và nhánh chưa đo trên T4 chính là nhánh đó (`--set ovl_ring=2,8,23@16`).
+#   5) SỐ HỌC XANH TRÊN HAI CARD THẬT, CẢ HAI MODE: `dpcheck` leg 3c chạy mỗi mode HAI lần để đo sàn
+#      noise của chính nó. `overlap=0`: grads max|d| **2,384e-07** (sàn 2,086e-07, limit 4×), weights
+#      **1,364e-12** = đúng sàn. `overlap=1 win_mb=1 ring=4`: grads **2,682e-07**, weights
+#      **1,364e-12**. Cả hai in `world=2 matches world=1`. Ring index sai sẽ hiện ra ở đây chứ không
+#      ở bảng timing.
+#   6) **Người chờ đổi theo cặp card, không đổi theo code**: lần này rank 1 là card NHANH hơn
+#      (`fwd 656,9` vs `725,9`, `bwd gpu 2.076,8` vs `2.231,7`) — ngược với log phases cũ — và chính
+#      nó lãnh `counter wait` 586–712 ms so với 365–380 ms của rank 0. Kết luận "overlap đổi người
+#      chờ, không đổi tổng thời gian chờ" tái hiện nguyên văn; cái không tái hiện là *ai* là người
+#      chờ. `barrier` cả bốn nhánh chỉ **0,0–3,6 ms** và cả bốn in `over 1 waits`: counter cộng dồn
+#      đã thay vòng barrier theo window ở CẢ HAI mode (`overlap=0` log ra `ring=1, the same counters`),
+#      nên 93 lần chờ của log cũ không còn tồn tại để đo — phần chờ thật chuyển sang cột `counter
+#      wait`. Khoản 164 ms của log cũ vì thế là chuyện của build trước #17 (và của cặp card khác).
+#
+# Đọc gì nếu chỉ được đọc một dòng: `N of M gradient window(s) per step left on a release point`, vì
+# nó là claim không phụ thuộc vào việc tấm card kia bận đến đâu — và nó vừa nói rằng M mới là mẫu số
+# cần sửa, không phải N.
+
+---- LOG NGUYÊN VĂN (kg.py --account 1 log tritueviet/sow-math-22-overlap-t4) ----
+
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "data_warm": 1, "do_bench": 0, "do_ckpt_equiv": 0, "do_dpcheck": 1, "do_eval": 0, "do_gradcheck": 0, "do_plan": 1, "do_train": 0, "eval_gpu": 1, "eval_limit": 60, "exit_tokens": 144953856, "head_size": 64, "lr_final": 6e-05, "lr_init": 0.0006, "muon_lr": 30, "n_embd": 768, "n_layer": 12, "out_dir": "/kaggle/working/run1", "ovl": 1, "ovl_ring": "2,8", "ovl_steps": 40, "phases": 1, "probe": 0, "probe_steps": 60, "save_every": 0, "seed": 42, "shm_mb": 0, "sm": 75, "train_accum": 3, "train_ctx_len": 1024, "train_grad_ckpt": 1, "train_micro_bsz": 2, "train_opt": "adamw", "train_steps": 120, "vocab_size": 65536, "warmup_steps": 267, "world": 2}
+[setup] 24 files under /kaggle/working/sow22
+
+########## 0. the card ##########
+[17:33:27] $ nvcc --version | tail -2
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+[17:33:27] $ nvidia-smi -L
+GPU 0: Tesla T4 (UUID: GPU-fab9f64c-d4b1-35a4-a859-ff0f874adca0)
+GPU 1: Tesla T4 (UUID: GPU-91a0cfaa-921d-0735-3829-bf91a52ca868)
+[17:33:27] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, Tesla T4, 15360 MiB
+1, Tesla T4, 15360 MiB
+[17:33:27] $ nproc; grep -c ^processor /proc/cpuinfo
+4
+4
+[17:33:27] $ free -g | head -2
+               total        used        free      shared  buff/cache   available
+Mem:              31           1          26           0           4          30
+[17:33:27] $ df -h /dev/shm | tail -1
+shm              14G     0   14G   0% /dev/shm
+
+########## 1. build for sm_75 ##########
+[17:33:27] $ make SM=75 -j2 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/wkv7.cu -o src/wkv7.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/model.cu -o src/model.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/adamw.cu -o src/adamw.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/muon.cu -o src/muon.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ddp.cu -o src/ddp.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/ddp.o src/data.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/ddp.o src/data.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+[17:33:46] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_75.cubin
+ELF file    2: sow_train.2.sm_75.cubin
+ELF file    3: sow_train.3.sm_75.cubin
+ELF file    4: sow_train.4.sm_75.cubin
+ELF file    5: sow_train.5.sm_75.cubin
+ELF file    6: sow_train.6.sm_75.cubin
+ELF file    7: sow_train.7.sm_75.cubin
+ELF file    8: sow_train.8.sm_75.cubin
+ELF file    9: sow_train.9.sm_75.cubin
+ELF file   10: sow_train.10.sm_75.cubin
+[build] SASS arches present: ['sm_75']
+
+########## 2. VRAM budget the engine is asking for ##########
+[17:33:47] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 grad_ckpt=1
+
+=== sow-math 2.2 — plan ===
+model      : L=12  D=768  heads=12  head_size=64  V=65536  ffn=3072  ctx=1024  chunk=16  bitnet=1  grad_ckpt=1
+params     : 191084544  (~0.19 B)
+fp32 optim : master=0.71 GB  grads=0.71 GB  adam(m,v)=1.42 GB  => 2.85 GB static
+activation : ~1.69 GB (no checkpointing, bsz=2*ctx=1024, all L layers)  |  ~0.28 GB with grad-checkpoint  [lower bound; the CE chunk adds ~16 x [ce_chunk,V] fp32 buffers. Measured peaks in README.md]
+budget     : one T4 = ~14 GB usable, and it must hold static + ONE micro-batch graph.
+fp32-eager ceiling (states only): 1 GPU ~0.94 B param  |  2 GPU + ZeRO-1 ~1.25 B param (12 B/param per rank).
+4B needs 64 GB of state, 7B 112 GB vs 2xT4 ~28 GB  =>  4-7B INFEASIBLE in plain fp32 AdamW.
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [built]   world=2 data parallel + ZeRO-1        => 2 ranks over /dev/shm (no NCCL, no P2P),
+            half the Adam state per card (16 -> 12 B/param): -0.71 GB/rank measured on 2xT4.
+            Measured speed, though: 2.09 kt/s AGGREGATE vs 2.23 kt/s for one rank at the same
+            per-rank batch (runs/kaggle-dp1-t4x2.log) — DP buys memory and 2x tokens/step,
+            not wall clock, until the exchange overlaps backward.
+  [built]   opt=muon (Muon on the matrices)       => 8 B -> 4 B of state on the matrix part,
+            at 15 fp32 GEMMs per matrix per step. Newton-Schulz once per matrix, on the rank
+            that owns it; measured in README.md.
+  [built]   resume carries the data position      => Dataset::advance() walks the sampler
+            step0*accum windows forward, so two sessions in a row eat two disjoint halves
+            of the corpus instead of replaying the first one's windows.
+  [built]   overlap=1 bucketed exchange            => staging copies on a second stream, a
+            ring of `ring` positions per rank and publish/consume counters in place of the
+            window barriers. reduce_grads() returns once the last window is ENQUEUED,
+            so a block's gradients ship while backward walks the block under it (needs
+            grad_ckpt=1 for the release points; win_mb= sizes a window).
+            Measured at L4/D256/V4096 accum=2 on ONE shared card (the worst case, because a
+            copy competes with the compute it is meant to hide): exchange+norm host time
+            45,4 -> 29,3 ms and the step 77,1 -> 67,2 ms, 11 windows x 1 MB each. Losses
+            identical to overlap=0 and to the pre-pipeline binary.
+            What it can hide is bounded: on 2xT4 the copies are 404/411 ms of the 435/283 ms
+            reduce phase even with no waiting, and ~12 ms/step of it is the two cards being
+            different speeds (runs/kaggle-phases-t4x2.log). Measured on Kaggle, not assumed.
+  [missing] gather-side overlap                    => the other half of the bytes cannot be
+            hidden this way: the weights it carries are the ones the NEXT step's forward
+            reads, so there is no compute left to ride along with. Only fewer waits (bigger
+            windows, or a rank that steps while the other still copies) can shorten it.
+  [built]   data_warm=1|2 corpus pre-read            => the biggest line in that table was
+            not the exchange but `data`: 255-790 ms/step with host==gpu, the card idle
+            while the host takes page faults on the dataset mount. warm=1 touches every
+            page once sequentially, warm=2 keeps the corpus in RAM. Measured on 2xT4
+            (runs/kaggle-datawarm-t4.log): the mount reads 277 MB at 1,9 MB/s = 139 s of
+            prefault, and it buys back 1,45 s/step -> 2,99 to 4,2 kt/s at accum=3.
+  [missing] non-blocking id upload in embed          => cudaMemcpy HostToDevice from pageable
+            memory drains the whole stream, so micro-batch a+1 cannot start submitting
+            until micro-batch a's backward has run: a ~320 ms floor in `data` with NO
+            corpus at all. Harmless when the card is saturated, fatal at small batch.
+  [built]   opt=muon at world=2                    => the ZeRO-1 cut moves to the nearest
+            element outside every Muon matrix, so no matrix is ever split and each rank
+            orthogonalises the matrices on its side. Bytes per step are unchanged.
+  [missing] int8/pack2 ternary master + quantised grads => the only way under 4 B/param
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 3c. data-parallel equivalence gate ON T4 (world=2 vs world=1) ##########
+[17:33:55] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=1 out_dir=/kaggle/working/sow22/dp_ref
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  0.86 kt/s  vram 0.15 GB  graph 0.01 GB (peak 0.03)  buf 492 hit 492
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ref/sow-final.pt
+[17:33:56] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=1 out_dir=/kaggle/working/sow22/dp_ref2
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref2/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  1.93 kt/s  vram 0.16 GB  graph 0.01 GB (peak 0.03)  buf 492 hit 492
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref2/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ref2/sow-final.pt
+[17:33:56] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2  out_dir=/kaggle/working/sow22/dp_2rank
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-290: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-290: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 371712 fp32 window = 2.8 MB pinned, 1 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rank/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rank/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.96 kt/s  vram 0.16 GB  graph 0.01 GB (peak 0.02)  buf 495 hit 495  xchg 1+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rank/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rank/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_2rank/sow-final.pt
+[17:33:57] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2  out_dir=/kaggle/working/sow22/dp_2rankb
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-301: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-301: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 371712 fp32 window = 2.8 MB pinned, 1 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rankb/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rankb/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.73 kt/s  vram 0.16 GB  graph 0.01 GB (peak 0.02)  buf 495 hit 495  xchg 3+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rankb/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rankb/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_2rankb/sow-final.pt
+[17:33:58] $ python3 scripts/dpcheck.py /kaggle/working/sow22/dp_ref /kaggle/working/sow22/dp_2rank --noise /kaggle/working/sow22/dp_ref2 --dp2 /kaggle/working/sow22/dp_2rankb
+[ok  ] grads   (flat, post-reduce): n=742,656  max|d|=2.384e-07  max rel=6.089e-03  mean|d|=6.409e-12  (run-to-run floor 2.086e-07, element-wise limit 4x)
+[ok  ] weights (flat, after steps): n=742,656  max|d|=1.364e-12  max rel=2.274e-07  mean|d|=6.552e-17  (run-to-run floor 1.364e-12, element-wise limit 4x)
+
+world=2 matches world=1
+[17:33:59] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2 overlap=1 win_mb=1 ring=4 out_dir=/kaggle/working/sow22/dp_ovl
+[dp] overlap=1 WITHOUT grad_ckpt=1: no per-block release point, so the exchange runs the pipelined protocol but overlaps nothing. Set grad_ckpt=1 to actually hide it.
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-317: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-317: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 4 ring x 262144 fp32 window = 8.0 MB pinned, 2 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovl/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovl/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.52 kt/s  vram 0.16 GB  graph 0.01 GB (peak 0.02)  buf 495 hit 495  xchg 1+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovl/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovl/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ovl/sow-final.pt
+[17:34:00] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2 overlap=1 win_mb=1 ring=4 out_dir=/kaggle/working/sow22/dp_ovlb
+[dp] overlap=1 WITHOUT grad_ckpt=1: no per-block release point, so the exchange runs the pipelined protocol but overlaps nothing. Set grad_ckpt=1 to actually hide it.
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-328: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-328: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 4 ring x 262144 fp32 window = 8.0 MB pinned, 2 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovlb/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovlb/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.77 kt/s  vram 0.24 GB  graph 0.01 GB (peak 0.02)  buf 495 hit 495  xchg 1+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovlb/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovlb/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ovlb/sow-final.pt
+[17:34:00] $ python3 scripts/dpcheck.py /kaggle/working/sow22/dp_ref /kaggle/working/sow22/dp_ovl --noise /kaggle/working/sow22/dp_ref2 --dp2 /kaggle/working/sow22/dp_ovlb
+[ok  ] grads   (flat, post-reduce): n=742,656  max|d|=2.682e-07  max rel=3.653e-03  mean|d|=5.736e-12  (run-to-run floor 2.086e-07, element-wise limit 4x)
+[ok  ] weights (flat, after steps): n=742,656  max|d|=1.364e-12  max rel=2.274e-07  mean|d|=5.878e-17  (run-to-run floor 1.364e-12, element-wise limit 4x)
+
+world=2 matches world=1
+
+########## 5c. the bucketed exchange, arm by arm ##########
+[17:34:01] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 world=2 overlap=0 opt=adamw muon_lr=30 phases=1 out_dir=/kaggle/working/sow22/ovl_x0 steps=40 save_every=0 log_every=10 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=144953856
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-344: 32.0 MB pinned staging (4194304-element window x 23 iters x 1 ring), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-344: 32.0 MB pinned staging (4194304-element window x 23 iters x 1 ring), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 4194304 fp32 window = 32.0 MB pinned, 23 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+[step     10] loss=2.8226 (ema 7.9390)  lr=1.26e-04  gnorm=36.388  4.21 kt/s  vram 4.74 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 286+137 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/3.9  data 297.3/0.3  fwd 621.9/621.8  bwd 1489.7/1932.7  reduce 282.4/133.8  norm 2.8/2.8  apply 1.2/11.7  gather 137.2/126.6  sync 0.0/0.0
+[phase]   2833.7 of 2833.9 ms/step accounted = 100%, 0.2 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.1% of the exchange+norm host time (422.4 ms)
+        [r1] step     10 loss=2.7520  vram 4.34 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.1/3.8  data 288.7/0.3  fwd 593.0/592.9  bwd 1424.3/1853.7  reduce 382.7/239.1  norm 4.5/4.5  apply 0.0/10.8  gather 140.2/129.4  sync 0.0/0.0
+[phase r1]   2834.5 of 2834.6 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.0 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (527.4 ms)
+[step     20] loss=0.6678 (ema 3.5207)  lr=2.60e-04  gnorm=13.475  4.01 kt/s  vram 4.99 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 293+137 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.3  data 322.0/0.3  fwd 657.3/657.1  bwd 1603.6/2082.9  reduce 294.5/134.0  norm 2.8/2.8  apply 1.2/11.7  gather 137.4/126.9  sync 0.0/0.0
+[phase]   3020.0 of 3020.1 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (434.7 ms)
+        [r1] step     20 loss=0.6539  vram 4.34 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 303.9/0.3  fwd 616.1/616.0  bwd 1513.9/1965.3  reduce 439.9/289.3  norm 4.8/4.8  apply 0.0/10.8  gather 140.1/129.3  sync 0.0/0.0
+[phase r1]   3020.1 of 3020.1 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.4 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (584.8 ms)
+[step     30] loss=0.1811 (ema 1.4277)  lr=3.93e-04  gnorm=1.195  3.73 kt/s  vram 6.96 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 306+137 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.3/4.3  data 325.5/0.3  fwd 707.8/707.6  bwd 1712.7/2198.5  reduce 297.6/134.3  norm 2.9/2.9  apply 1.3/11.7  gather 137.3/126.9  sync 0.0/0.0
+[phase]   3186.4 of 3186.5 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (437.8 ms)
+        [r1] step     30 loss=0.1802  vram 4.34 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.3/4.2  data 322.7/0.3  fwd 653.7/653.6  bwd 1596.1/2074.9  reduce 467.1/307.8  norm 5.1/5.1  apply 0.0/10.8  gather 140.5/129.7  sync 0.0/0.0
+[phase r1]   3186.4 of 3186.5 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.6 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (612.6 ms)
+        [r1] step     40 loss=0.0605  vram 4.34 GB
+[step     40] loss=0.0696 (ema 0.5591)  lr=5.27e-04  gnorm=0.478  3.77 kt/s  vram 4.35 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 294+138 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 341.5/0.3  fwd 761.4/761.3  bwd 1799.2/2303.6  reduce 299.8/133.7  norm 2.8/2.8  apply 1.2/11.7  gather 138.0/127.5  sync 0.0/0.0
+[phase]   3345.1 of 3345.2 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (440.7 ms)
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 324.1/0.3  fwd 671.9/671.7  bwd 1643.9/2124.2  reduce 558.9/399.5  norm 5.0/5.0  apply 0.0/10.8  gather 140.0/129.2  sync 0.0/0.0
+[phase r1]   3345.0 of 3345.0 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.6 ms/step over 1 waits = 0.1% of the step, 0.5% of the exchange+norm host time (703.9 ms)
+[ckpt] saved /kaggle/working/sow22/ovl_x0/sow-final.pt
+
+===== arm x0 (rc=0) =====
+   [ddp] rank 0/2 on /sow22-344: 32.0 MB pinned staging (4194304-element window x 23 iters x 1 ring), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+   [dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 4194304 fp32 window = 32.0 MB pinned, 23 window steps per phase, 364 MB cross per rank per phase
+   [phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 341.5/0.3  fwd 761.4/761.3  bwd 1799.2/2303.6  reduce 299.8/133.7  norm 2.8/2.8  apply 1.2/11.7  gather 138.0/127.5  sync 0.0/0.0
+   [phase]   3345.1 of 3345.2 ms/step accounted = 100%, 0.1 ms unaccounted per step
+   [phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (440.7 ms)
+   [phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 324.1/0.3  fwd 671.9/671.7  bwd 1643.9/2124.2  reduce 558.9/399.5  norm 5.0/5.0  apply 0.0/10.8  gather 140.0/129.2  sync 0.0/0.0
+   [phase r1]   3345.0 of 3345.0 ms/step accounted = 100%, 0.1 ms unaccounted per step
+   [phase r1]   barrier 3.6 ms/step over 1 waits = 0.1% of the step, 0.5% of the exchange+norm host time (703.9 ms)
+   [step     40] loss=0.0696 (ema 0.5591)  lr=5.27e-04  gnorm=0.478  3.77 kt/s  vram 4.35 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 294+138 ms reduce+gather
+[17:36:11] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 opt=adamw muon_lr=30 phases=1 out_dir=/kaggle/working/sow22/ovl_w1 steps=40 save_every=0 log_every=10 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=144953856
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=6144
+[step     10] loss=6.0952 (ema 9.4646)  lr=6.61e-05  gnorm=79.282  2.03 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 1.0/3.8  data 324.8/0.3  fwd 730.6/730.5  bwd 1718.3/2200.7  reduce 0.1/0.0  norm 165.6/5.2  apply 1.2/22.5  gather 0.0/0.0  sync 21.3/0.0
+[phase]   2963.0 of 2963.1 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[step     20] loss=2.5314 (ema 5.5823)  lr=1.33e-04  gnorm=45.768  2.06 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.3  data 329.0/0.3  fwd 740.9/740.7  bwd 1756.2/2244.3  reduce 0.1/0.0  norm 167.5/5.2  apply 1.2/22.5  gather 0.0/0.0  sync 21.3/0.0
+[phase]   3017.3 of 3017.4 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[step     30] loss=1.1898 (ema 2.9818)  lr=2.00e-04  gnorm=24.654  2.08 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.3  data 324.8/0.3  fwd 723.5/723.4  bwd 1718.9/2201.8  reduce 0.1/0.0  norm 166.3/5.2  apply 1.2/22.5  gather 0.0/0.0  sync 21.3/0.0
+[phase]   2957.4 of 2957.4 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[step     40] loss=0.5553 (ema 1.5536)  lr=2.66e-04  gnorm=7.899  2.07 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 327.4/0.3  fwd 724.5/724.3  bwd 1722.5/2206.8  reduce 0.1/0.0  norm 165.2/5.2  apply 1.2/22.5  gather 0.0/0.0  sync 21.3/0.0
+[phase]   2963.2 of 2963.3 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved /kaggle/working/sow22/ovl_w1/sow-final.pt
+
+===== arm w1 (rc=0) =====
+   [phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 327.4/0.3  fwd 724.5/724.3  bwd 1722.5/2206.8  reduce 0.1/0.0  norm 165.2/5.2  apply 1.2/22.5  gather 0.0/0.0  sync 21.3/0.0
+   [phase]   2963.2 of 2963.3 ms/step accounted = 100%, 0.1 ms unaccounted per step
+   [step     40] loss=0.5553 (ema 1.5536)  lr=2.66e-04  gnorm=7.899  2.07 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[17:38:15] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 world=2 overlap=1 ring=2 opt=adamw muon_lr=30 phases=1 out_dir=/kaggle/working/sow22/ovl_x2 steps=40 save_every=0 log_every=10 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=144953856
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-361: 32.0 MB pinned staging (2097152-element window x 46 iters x 2 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-361: 32.0 MB pinned staging (2097152-element window x 46 iters x 2 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 2 ring x 2097152 fp32 window = 32.0 MB pinned, 46 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=2.7525  vram 4.34 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.1/3.8  data 284.2/0.3  fwd 583.2/583.1  bwd 1400.8/1823.4  reduce 797.1/655.8  norm 3.1/3.0  apply 0.0/10.9  gather 126.6/115.8  sync 0.0/0.0
+[phase r1]   3196.2 of 3196.3 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 1.6 ms/step over 1 waits = 0.0% of the step, 0.2% of the exchange+norm host time (926.8 ms)
+[phase r1]   counter wait 915.7 ms/step over 183 waits, ring=2: 2 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=2.8232 (ema 7.9393)  lr=1.26e-04  gnorm=37.400  3.77 kt/s  vram 4.34 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 254+125 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.1/3.8  data 326.0/0.3  fwd 737.3/737.1  bwd 1744.6/2229.9  reduce 257.0/94.8  norm 2.9/2.9  apply 1.2/11.7  gather 125.5/114.9  sync 0.0/0.0
+[phase]   3195.5 of 3195.6 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.1% of the exchange+norm host time (385.3 ms)
+[phase]   counter wait 373.5 ms/step over 170 waits, ring=2: 6 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+        [r1] step     20 loss=0.6543  vram 4.34 GB
+[step     20] loss=0.6682 (ema 3.5210)  lr=2.60e-04  gnorm=13.686  3.88 kt/s  vram 4.34 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 272+125 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 327.8/0.3  fwd 728.6/728.4  bwd 1746.5/2234.6  reduce 270.8/107.5  norm 2.8/2.8  apply 1.2/11.7  gather 125.4/114.9  sync 0.0/0.0
+[phase]   3204.4 of 3204.5 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 296.0/0.3  fwd 593.9/593.7  bwd 1451.0/1890.0  reduce 732.1/585.9  norm 3.7/3.7  apply 0.0/10.8  gather 126.6/115.8  sync 0.0/0.0
+[phase r1]   3204.4 of 3204.5 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (399.0 ms)
+[phase r1]   barrier 2.2 ms/step over 1 waits = 0.1% of the step, 0.3% of the exchange+norm host time (862.3 ms)
+[phase]   counter wait 388.9 ms/step over 172 waits, ring=2: 6 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[phase r1]   counter wait 849.1 ms/step over 17900 waits, ring=2: 2 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+        [r1] step     30 loss=0.1801  vram 4.34 GB
+[step     30] loss=0.1812 (ema 1.4279)  lr=3.93e-04  gnorm=1.195  3.85 kt/s  vram 4.34 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 267+125 ms reduce+gather
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.3/4.3  data 299.1/0.3  fwd 609.5/609.3  bwd 1494.9/1939.2  reduce 628.8/480.5  norm 3.8/3.7  apply 0.0/10.9  gather 126.7/115.8  sync 0.0/0.0
+[phase r1]   3164.0 of 3164.1 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase] 10 steps  host/gpu ms per step |  zg 1.3/4.3  data 326.2/0.3  fwd 721.2/721.1  bwd 1718.3/2202.9  reduce 267.4/105.9  norm 2.9/2.9  apply 1.3/11.8  gather 125.4/115.0  sync 0.0/0.0
+[phase r1]   barrier 2.3 ms/step over 1 waits = 0.1% of the step, 0.3% of the exchange+norm host time (759.2 ms)
+[phase]   3164.0 of 3164.1 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   counter wait 746.2 ms/step over 14793 waits, ring=2: 2 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (395.7 ms)
+[phase]   counter wait 385.2 ms/step over 174 waits, ring=2: 6 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+        [r1] step     40 loss=0.0607  vram 4.34 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.3  data 303.4/0.3  fwd 622.9/622.8  bwd 1525.9/1976.4  reduce 593.6/443.5  norm 3.0/3.0  apply 0.0/10.9  gather 126.7/115.9  sync 0.0/0.0
+[phase r1]   3176.9 of 3176.9 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 1.5 ms/step over 1 waits = 0.0% of the step, 0.2% of the exchange+norm host time (723.3 ms)
+[phase r1]   counter wait 712.4 ms/step over 1845 waits, ring=2: 2 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     40] loss=0.0697 (ema 0.5592)  lr=5.27e-04  gnorm=0.503  3.84 kt/s  vram 4.34 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 267+125 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.3  data 329.5/0.3  fwd 722.2/722.0  bwd 1730.7/2221.1  reduce 263.7/99.6  norm 2.8/2.8  apply 1.2/11.7  gather 125.5/115.0  sync 0.0/0.0
+[phase]   3176.9 of 3176.9 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (392.0 ms)
+[phase]   counter wait 380.0 ms/step over 176 waits, ring=2: 4 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /kaggle/working/sow22/ovl_x2/sow-final.pt
+
+===== arm x2 (rc=0) =====
+   [ddp] rank 0/2 on /sow22-361: 32.0 MB pinned staging (2097152-element window x 46 iters x 2 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+   [dp] overlap=1, copy stream + publish/consume counters: 2 ring x 2097152 fp32 window = 32.0 MB pinned, 46 window steps per phase, 364 MB cross per rank per phase
+   [phase] 10 steps  host/gpu ms per step |  zg 1.2/4.3  data 329.5/0.3  fwd 722.2/722.0  bwd 1730.7/2221.1  reduce 263.7/99.6  norm 2.8/2.8  apply 1.2/11.7  gather 125.5/115.0  sync 0.0/0.0
+   [phase]   3176.9 of 3176.9 ms/step accounted = 100%, 0.1 ms unaccounted per step
+   [phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (392.0 ms)
+   [phase]   counter wait 380.0 ms/step over 176 waits, ring=2: 4 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+   [phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.3  data 303.4/0.3  fwd 622.9/622.8  bwd 1525.9/1976.4  reduce 593.6/443.5  norm 3.0/3.0  apply 0.0/10.9  gather 126.7/115.9  sync 0.0/0.0
+   [phase r1]   3176.9 of 3176.9 ms/step accounted = 100%, 0.1 ms unaccounted per step
+   [phase r1]   barrier 1.5 ms/step over 1 waits = 0.0% of the step, 0.2% of the exchange+norm host time (723.3 ms)
+   [phase r1]   counter wait 712.4 ms/step over 1845 waits, ring=2: 2 of 46 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+   [step     40] loss=0.0697 (ema 0.5592)  lr=5.27e-04  gnorm=0.503  3.84 kt/s  vram 4.34 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 267+125 ms reduce+gather
+[17:40:28] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data_warm=1 world=2 overlap=1 ring=8 opt=adamw muon_lr=30 phases=1 out_dir=/kaggle/working/sow22/ovl_x8 steps=40 save_every=0 log_every=10 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=144953856
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[ddp] rank 0/2 on /sow22-372: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+[ddp] rank 1/2 on /sow22-372: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [95542272,191084544) peer [0,95542272), 4+399 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 95542272 of 191084544 params (0.71 GB/rank instead of 1.42 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=2 ctx=1024 accum=3 steps=40  tok/step=12288  (world=2: 2 ranks x per-rank batch)
+        [r1] step     10 loss=2.7523  vram 4.33 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.1/3.8  data 314.7/0.3  fwd 647.4/647.3  bwd 1570.4/2023.5  reduce 549.2/407.9  norm 4.7/4.7  apply 0.0/10.8  gather 101.6/90.8  sync 0.0/0.0
+[phase r1]   3189.1 of 3189.2 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.2 ms/step over 1 waits = 0.1% of the step, 0.5% of the exchange+norm host time (655.5 ms)
+[phase r1]   counter wait 637.4 ms/step over 20848 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     10] loss=2.8232 (ema 7.9392)  lr=1.26e-04  gnorm=37.328  3.78 kt/s  vram 4.33 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 282+105 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.1/3.8  data 328.6/0.3  fwd 739.6/739.5  bwd 1741.4/2226.2  reduce 273.5/114.5  norm 2.8/2.8  apply 1.2/11.7  gather 100.3/89.7  sync 0.0/0.0
+[phase]   3188.6 of 3188.6 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.3 ms/step over 1 waits = 0.0% of the step, 0.1% of the exchange+norm host time (376.6 ms)
+[phase]   counter wait 360.1 ms/step over 707 waits, ring=8: 17 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     20] loss=0.6680 (ema 3.5210)  lr=2.60e-04  gnorm=13.684  3.91 kt/s  vram 4.33 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 273+100 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.3/4.3  data 327.9/0.3  fwd 726.8/726.6  bwd 1739.3/2227.7  reduce 279.3/115.6  norm 2.8/2.8  apply 1.2/11.7  gather 100.9/90.4  sync 0.0/0.0
+[phase]   3179.4 of 3179.5 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (383.0 ms)
+[phase]   counter wait 366.4 ms/step over 707 waits, ring=8: 16 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+        [r1] step     20 loss=0.6541  vram 4.33 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 317.9/0.3  fwd 644.7/644.6  bwd 1558.9/2031.1  reduce 549.9/392.5  norm 4.6/4.6  apply 0.0/10.9  gather 102.3/91.5  sync 0.0/0.0
+[phase r1]   3179.5 of 3179.6 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.1 ms/step over 1 waits = 0.1% of the step, 0.5% of the exchange+norm host time (656.7 ms)
+[phase r1]   counter wait 639.2 ms/step over 20903 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+        [r1] step     30 loss=0.1801  vram 4.33 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 321.4/0.3  fwd 648.6/648.5  bwd 1584.1/2061.9  reduce 485.9/326.3  norm 4.7/4.7  apply 0.0/10.8  gather 102.9/92.1  sync 0.0/0.0
+[phase r1]   3148.9 of 3149.0 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.3 ms/step over 1 waits = 0.1% of the step, 0.6% of the exchange+norm host time (593.5 ms)
+[phase r1]   counter wait 576.5 ms/step over 18473 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     30] loss=0.1812 (ema 1.4278)  lr=3.93e-04  gnorm=1.227  3.88 kt/s  vram 4.33 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 275+104 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 326.3/0.3  fwd 719.1/719.0  bwd 1718.5/2204.4  reduce 278.2/115.5  norm 2.8/2.8  apply 1.2/11.7  gather 101.6/91.0  sync 0.0/0.0
+[phase]   3148.9 of 3149.0 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (382.6 ms)
+[phase]   counter wait 366.1 ms/step over 708 waits, ring=8: 16 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[step     40] loss=0.0698 (ema 0.5592)  lr=5.27e-04  gnorm=0.496  3.84 kt/s  vram 4.33 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 275+97 ms reduce+gather
+[phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 331.5/0.3  fwd 725.9/725.8  bwd 1739.9/2231.7  reduce 279.0/115.6  norm 2.8/2.8  apply 1.3/11.7  gather 100.2/89.7  sync 0.0/0.0
+[phase]   3181.9 of 3181.9 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (382.0 ms)
+[phase]   counter wait 365.2 ms/step over 708 waits, ring=8: 16 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+        [r1] step     40 loss=0.0607  vram 4.33 GB
+[phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 322.2/0.3  fwd 656.9/656.7  bwd 1598.3/2076.8  reduce 496.9/337.5  norm 4.7/4.7  apply 0.0/10.8  gather 101.6/90.8  sync 0.0/0.0
+[phase r1]   3181.9 of 3182.0 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[phase r1]   barrier 3.3 ms/step over 1 waits = 0.1% of the step, 0.5% of the exchange+norm host time (603.3 ms)
+[phase r1]   counter wait 586.1 ms/step over 19659 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+[ckpt] saved /kaggle/working/sow22/ovl_x8/sow-final.pt
+
+===== arm x8 (rc=0) =====
+   [ddp] rank 0/2 on /sow22-372: 32.0 MB pinned staging (524288-element window x 183 iters x 8 ring, copy stream), own [0,95542272) peer [95542272,191084544), 399+4 pieces
+   [dp] overlap=1, copy stream + publish/consume counters: 8 ring x 524288 fp32 window = 32.0 MB pinned, 183 window steps per phase, 364 MB cross per rank per phase
+   [phase] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 331.5/0.3  fwd 725.9/725.8  bwd 1739.9/2231.7  reduce 279.0/115.6  norm 2.8/2.8  apply 1.3/11.7  gather 100.2/89.7  sync 0.0/0.0
+   [phase]   3181.9 of 3181.9 ms/step accounted = 100%, 0.1 ms unaccounted per step
+   [phase]   barrier 0.0 ms/step over 1 waits = 0.0% of the step, 0.0% of the exchange+norm host time (382.0 ms)
+   [phase]   counter wait 365.2 ms/step over 708 waits, ring=8: 16 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+   [phase r1] 10 steps  host/gpu ms per step |  zg 1.2/4.2  data 322.2/0.3  fwd 656.9/656.7  bwd 1598.3/2076.8  reduce 496.9/337.5  norm 4.7/4.7  apply 0.0/10.8  gather 101.6/90.8  sync 0.0/0.0
+   [phase r1]   3181.9 of 3182.0 ms/step accounted = 100%, 0.1 ms unaccounted per step
+   [phase r1]   barrier 3.3 ms/step over 1 waits = 0.1% of the step, 0.5% of the exchange+norm host time (603.3 ms)
+   [phase r1]   counter wait 586.1 ms/step over 19659 waits, ring=8: 8 of 183 gradient window(s) per step left on a release point (the copy ran beside backward), the rest waited for reduce_grads()
+   [step     40] loss=0.0698 (ema 0.5592)  lr=5.27e-04  gnorm=0.496  3.84 kt/s  vram 4.33 GB  graph 2.14 GB (peak 4.06)  buf 10068 hit 10068  xchg 275+97 ms reduce+gather
+[17:42:41] $ rm -rf /kaggle/working/sow22/ovl_*
+
+########## 7. summary (measured on Tesla T4) ##########
+[done] 554 s on the card
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 588589 bytes to __results__.html

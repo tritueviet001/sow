@@ -1,0 +1,229 @@
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "do_bench": 1, "do_ckpt_equiv": 1, "do_eval": 1, "do_gradcheck": 1, "do_plan": 1, "do_train": 1, "eval_gpu": 1, "eval_limit": 60, "exit_tokens": 144953856, "head_size": 64, "lr_final": 6e-05, "lr_init": 0.0006, "n_embd": 768, "n_layer": 12, "out_dir": "/kaggle/working/run1", "save_every": 0, "seed": 42, "sm": 75, "train_accum": 3, "train_ctx_len": 1024, "train_grad_ckpt": 1, "train_micro_bsz": 2, "train_steps": 200, "vocab_size": 65536, "warmup_steps": 267}
+[setup] 27 files under /kaggle/working/sow22
+
+########## 0. the card ##########
+[07:33:30] $ nvcc --version | tail -2
+Cuda compilation tools, release 12.8, V12.8.93
+Build cuda_12.8.r12.8/compiler.35583870_0
+[07:33:30] $ nvidia-smi -L
+GPU 0: Tesla T4 (UUID: GPU-ea6978ac-fa1d-81ec-3c34-1ca8b246886a)
+GPU 1: Tesla T4 (UUID: GPU-72efcfcb-94c0-4feb-9e8e-b9a7f2dacb25)
+[07:33:30] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, Tesla T4, 15360 MiB
+1, Tesla T4, 15360 MiB
+
+########## 1. build for sm_75 ##########
+[07:33:30] $ make SM=75 -j2 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/wkv7.cu -o src/wkv7.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/model.cu -o src/model.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/adamw.cu -o src/adamw.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/data.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/data.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+[07:33:45] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_75.cubin
+ELF file    2: sow_train.2.sm_75.cubin
+ELF file    3: sow_train.3.sm_75.cubin
+ELF file    4: sow_train.4.sm_75.cubin
+ELF file    5: sow_train.5.sm_75.cubin
+ELF file    6: sow_train.6.sm_75.cubin
+ELF file    7: sow_train.7.sm_75.cubin
+ELF file    8: sow_train.8.sm_75.cubin
+[build] SASS arches present: ['sm_75']
+
+########## 2. VRAM budget the engine is asking for ##########
+[07:33:45] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 grad_ckpt=1
+
+=== sow-math 2.2 — plan ===
+model      : L=12  D=768  heads=12  head_size=64  V=65536  ffn=3072  ctx=1024  chunk=16  bitnet=1  grad_ckpt=1
+params     : 191084544  (~0.19 B)
+fp32 optim : master=0.71 GB  grads=0.71 GB  adam(m,v)=1.42 GB  => 2.85 GB static
+activation : ~1.69 GB (no checkpointing, bsz=2*ctx=1024, all L layers)  |  ~0.28 GB with grad-checkpoint  [lower bound; the CE chunk adds ~16 x [ce_chunk,V] fp32 buffers. Measured peaks in README.md]
+budget     : one T4 = ~14 GB usable, and it must hold static + ONE micro-batch graph (no sharding yet).
+fp32-eager ceiling (states only): 1 GPU ~0.94 B param  |  2 GPU + ZeRO-1 ~1.25 B param (12 B/param per rank).
+4B needs 64 GB of state, 7B 112 GB vs 2xT4 ~28 GB  =>  4-7B INFEASIBLE in plain fp32 AdamW.
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [missing] ZeRO-1 optimizer shard over 2 ranks   => adam halves per GPU (needs NCCL + a 2nd GPU)
+  [missing] int8/pack2 ternary master + quantised grads => the only way under 4 B/param
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 3. unit gate ON T4 (finite difference, per kernel) ##########
+[07:33:52] $ ./build/gradcheck
+[gemm] tA=0 tB=0 maxerr=2.38e-07 ok
+[gemm] tA=0 tB=1 maxerr=1.19e-07 ok
+[gemm] tA=1 tB=0 maxerr=2.38e-07 ok
+[gemm] tA=1 tB=1 maxerr=2.38e-07 ok
+[gc] add            maxrel=8.339e-04  bad=0   ok
+[gc] mul            maxrel=4.892e-03  bad=0   ok
+[gc] add_vec        maxrel=4.163e-03  bad=0   ok
+[gc] mul_vec        maxrel=1.782e-02  bad=0   ok
+[gc] sigmoid        maxrel=1.554e-02  bad=0   ok
+[gc] tanh           maxrel=2.107e-03  bad=0   ok
+[gc] softplus-0.5   maxrel=3.916e-02  bad=0   ok
+[gc] relu^2         maxrel=9.077e-04  bad=0   ok
+[gc] matmul         maxrel=9.830e-03  bad=0   ok
+[gc] lora-chain     maxrel=4.478e-03  bad=0   ok
+[gc] linear         maxrel=3.590e-03  bad=0   ok
+[gc] layernorm      maxrel=1.114e-01  bad=0   ok
+[gc] groupnorm      maxrel=2.481e-02  bad=0   ok
+[gc] time_shift     maxrel=1.445e-02  bad=0   ok
+[gc] l2norm_head    maxrel=1.306e-02  bad=0   ok
+[gc] recurrence     maxrel=4.274e-01  bad=0   ok
+[ternary-fwd] maxerr=7.36e-08 ok
+[ternary-bwd] dW rel=7.17e-07 dx rel=6.04e-07 ok
+
+==== ALL GREEN (0 failing checks) ====
+
+########## 3b. checkpoint/resume equivalence gate ON T4 ##########
+[07:33:53] $ python3 tests/ckpt_equiv.py
+[ckpt] grad norms over 138 params, worst rel 1.835e-05, dropped-to-zero 0, failing 0
+[ckpt] 6 steps, worst rel loss 0.000e+00 gnorm 3.230e-06
+==== CKPT PASS ====
+
+########## 4. throughput matrix (this is what README could only project) ##########
+[07:33:59] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=512 micro_bsz=1 accum=1 grad_ckpt=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=1 ctx=512 accum=1 steps=20  tok/step=512
+[bench] 5 warm + 15 timed  3.986 s  1.93 kt/s  265.7 ms/step  loss~4.967  vram 4.08 GB  gnorm 50.652  graph 2.85 GB (peak 3.93)  buf 3353 hit 3353
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 512tok 1x512  ckpt1 -> [bench] 5 warm + 15 timed  3.986 s  1.93 kt/s  265.7 ms/step  loss~4.967  vram 4.08 GB  gnorm 50.652  graph 2.85 GB (peak 3.93)  buf 3353 hit 3353
+
+[07:34:11] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=512 micro_bsz=2 accum=1 grad_ckpt=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=2 ctx=512 accum=1 steps=20  tok/step=1024
+[bench] 5 warm + 15 timed  6.998 s  2.19 kt/s  466.5 ms/step  loss~4.913  vram 4.60 GB  gnorm 32.808  graph 2.85 GB (peak 4.21)  buf 3353 hit 3353
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 1024tok 2x512  ckpt1 -> [bench] 5 warm + 15 timed  6.998 s  2.19 kt/s  466.5 ms/step  loss~4.913  vram 4.60 GB  gnorm 32.808  graph 2.85 GB (peak 4.21)  buf 3353 hit 3353
+
+[07:34:26] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=1 grad_ckpt=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=2 ctx=1024 accum=1 steps=20  tok/step=2048
+[bench] 5 warm + 15 timed  13.549 s  2.27 kt/s  903.3 ms/step  loss~4.878  vram 5.48 GB  gnorm 25.733  graph 2.85 GB (peak 4.77)  buf 3353 hit 3353
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 2048tok 2x1024 ckpt1 -> [bench] 5 warm + 15 timed  13.549 s  2.27 kt/s  903.3 ms/step  loss~4.878  vram 5.48 GB  gnorm 25.733  graph 2.85 GB (peak 4.77)  buf 3353 hit 3353
+
+[07:34:50] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=512 micro_bsz=4 accum=1 grad_ckpt=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=4 ctx=512 accum=1 steps=20  tok/step=2048
+[bench] 5 warm + 15 timed  13.757 s  2.23 kt/s  917.1 ms/step  loss~4.875  vram 5.69 GB  gnorm 26.376  graph 2.85 GB (peak 4.77)  buf 3353 hit 3353
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 2048tok 4x512  ckpt1 -> [bench] 5 warm + 15 timed  13.757 s  2.23 kt/s  917.1 ms/step  loss~4.875  vram 5.69 GB  gnorm 26.376  graph 2.85 GB (peak 4.77)  buf 3353 hit 3353
+
+[07:35:14] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=2048 micro_bsz=2 accum=1 grad_ckpt=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=2 ctx=2048 accum=1 steps=20  tok/step=4096
+[bench] 5 warm + 15 timed  30.243 s  2.03 kt/s  2016.2 ms/step  loss~4.845  vram 6.68 GB  gnorm 20.924  graph 2.85 GB (peak 5.89)  buf 3353 hit 3353
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 4096tok 2x2048 ckpt1 -> [bench] 5 warm + 15 timed  30.243 s  2.03 kt/s  2016.2 ms/step  loss~4.845  vram 6.68 GB  gnorm 20.924  graph 2.85 GB (peak 5.89)  buf 3353 hit 3353
+
+[07:36:00] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=2 ctx=1024 accum=3 steps=20  tok/step=6144
+[bench] 5 warm + 15 timed  42.775 s  2.15 kt/s  2851.7 ms/step  loss~4.619  vram 5.05 GB  gnorm 6.763  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 6144tok 2x1024 accum3 -> [bench] 5 warm + 15 timed  42.775 s  2.15 kt/s  2851.7 ms/step  loss~4.619  vram 5.05 GB  gnorm 6.763  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+
+[07:37:03] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=512 micro_bsz=1 accum=1 grad_ckpt=0 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=1 ctx=512 accum=1 steps=20  tok/step=512
+[bench] 5 warm + 15 timed  3.660 s  2.10 kt/s  244.0 ms/step  loss~4.967  vram 7.65 GB  gnorm 50.642  graph 2.85 GB (peak 7.28)  buf 2503 hit 2503
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 512tok 1x512  ckpt0 -> [bench] 5 warm + 15 timed  3.660 s  2.10 kt/s  244.0 ms/step  loss~4.967  vram 7.65 GB  gnorm 50.642  graph 2.85 GB (peak 7.28)  buf 2503 hit 2503
+
+[07:37:14] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=512 micro_bsz=2 accum=1 grad_ckpt=0 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=2 ctx=512 accum=1 steps=20  tok/step=1024
+[bench] 5 warm + 15 timed  6.467 s  2.38 kt/s  431.1 ms/step  loss~4.913  vram 10.74 GB  gnorm 32.782  graph 2.85 GB (peak 10.31)  buf 2503 hit 2503
+[ckpt] saved /kaggle/working/sow22/bench/sow-final.pt
+### 1024tok 2x512  ckpt0 -> [bench] 5 warm + 15 timed  6.467 s  2.38 kt/s  431.1 ms/step  loss~4.913  vram 10.74 GB  gnorm 32.782  graph 2.85 GB (peak 10.31)  buf 2503 hit 2503
+
+[07:37:28] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=1 grad_ckpt=0 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/bench bench=1 bench_warm=5 steps=15
+[build] L=12 D=768 V=65536 ...[cuda] alloc 0.006 GB failed (out of memory): asking 0.006 GB, device free 0.005 / 14.562 GB
+       engine reserved 14.443 GB = in use 13.917 + idle 0.526 (evicted before this retry); live 13.917 GB, 3596 blocks out, 0 unmatched + 0 repeated frees, arena holds 1695 tensors
+Aborted (core dumped)
+### 2048tok 2x1024 ckpt0 -> rc=134 (no bench line)
+
+[07:37:34] $ rm -rf /kaggle/working/sow22/bench
+
+########## 5. short real training run ##########
+[07:37:34] $ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=1024 micro_bsz=2 accum=3 grad_ckpt=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/run1 steps=200 save_every=0 log_every=10 lr_init=0.0006 lr_final=6e-05 warmup_steps=267 exit_tokens=144953856
+[build] L=12 D=768 V=65536 ... 191084544 params (191.08 M)
+[train] bsz=2 ctx=1024 accum=3 steps=200  tok/step=6144
+[step     10] loss=3.6275 (ema 7.0663)  lr=6.61e-05  gnorm=30.900  2.10 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     20] loss=3.1148 (ema 4.6194)  lr=1.33e-04  gnorm=6.780  2.19 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     30] loss=2.1860 (ema 3.2599)  lr=2.00e-04  gnorm=23.978  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     40] loss=1.5740 (ema 2.2848)  lr=2.66e-04  gnorm=3.059  2.13 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     50] loss=1.4113 (ema 1.7364)  lr=3.33e-04  gnorm=2.927  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     60] loss=1.3676 (ema 1.5027)  lr=4.00e-04  gnorm=1.863  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     70] loss=1.3629 (ema 1.4122)  lr=4.67e-04  gnorm=0.863  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     80] loss=1.3590 (ema 1.3753)  lr=5.33e-04  gnorm=0.610  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     90] loss=1.3556 (ema 1.3626)  lr=6.00e-04  gnorm=0.610  2.17 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    100] loss=1.3571 (ema 1.3550)  lr=6.00e-04  gnorm=0.856  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    110] loss=1.3458 (ema 1.3488)  lr=6.00e-04  gnorm=0.521  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    120] loss=1.3997 (ema 1.3514)  lr=6.00e-04  gnorm=13.744  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    130] loss=1.3403 (ema 1.3429)  lr=6.00e-04  gnorm=0.448  2.17 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    140] loss=1.3295 (ema 1.3354)  lr=6.00e-04  gnorm=0.606  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    150] loss=1.3256 (ema 1.3287)  lr=6.00e-04  gnorm=0.547  2.18 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    160] loss=1.3192 (ema 1.3245)  lr=6.00e-04  gnorm=0.575  2.17 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    170] loss=1.3174 (ema 1.3203)  lr=6.00e-04  gnorm=0.566  2.18 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    180] loss=1.3031 (ema 1.3130)  lr=6.00e-04  gnorm=0.496  2.17 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    190] loss=1.3137 (ema 1.3093)  lr=6.00e-04  gnorm=3.909  2.18 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step    200] loss=1.3045 (ema 1.3029)  lr=6.00e-04  gnorm=0.572  2.16 kt/s  vram 5.05 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[ckpt] saved /kaggle/working/run1/sow-final.pt
+[07:47:09] $ tail -3 /kaggle/working/run1/train_log.csv; ls -l /kaggle/working/run1
+180,1.303064,6.000e-04,2.166,1105920,5.052,8.533
+190,1.313737,6.000e-04,2.179,1167360,5.052,9.005
+200,1.304505,6.000e-04,2.164,1228800,5.052,9.478
+total 746444
+-rw-r--r-- 1 root root 764353415 Oct 25 07:47 sow-final.pt
+-rw-r--r-- 1 root root       999 Oct 25 07:47 train_log.csv
+
+########## 6. score it with 2.1's evaluator, on the SECOND T4 ##########
+[07:47:09] $ python3 tools/sowc2pt.py /kaggle/working/run1/sow-final.pt /kaggle/working/run1/sow-2.2.pth
+[sowc] ver=2  step=200  tokens=1228800  n_layer=12  n_embd=768  head_size=64  vocab=65536  ctx=1024  chunk=16  ffn_ratio=4  bitnet=True
+[sowc] 402 tensors, 191,084,544 params
+[saved] /kaggle/working/run1/sow-2.2.pth  (keys: model, cfg)
+
+===== eval --bitnet =====
+[07:47:19] $ CUDA_VISIBLE_DEVICES=1 /usr/bin/python3 /kaggle/working/sow22/eval/sow_math_eval.py --weights /kaggle/working/run1/sow-2.2.pth --test /kaggle/working/sow22/eval/eval_data/ADD_base_test.jsonl --limit 60 --bitnet
+Traceback (most recent call last):
+  File "/kaggle/working/sow22/eval/sow_math_eval.py", line 27, in <module>
+    from sow_math_infer import SowMathRNN, get_tokenizer
+  File "/kaggle/working/sow22/eval/sow_math_infer.py", line 29, in <module>
+    from sow_math_vocab import resolve_vocab_map
+ModuleNotFoundError: No module named 'sow_math_vocab'
+
+===== eval --fp32-eval =====
+[07:47:21] $ CUDA_VISIBLE_DEVICES=1 /usr/bin/python3 /kaggle/working/sow22/eval/sow_math_eval.py --weights /kaggle/working/run1/sow-2.2.pth --test /kaggle/working/sow22/eval/eval_data/ADD_base_test.jsonl --limit 60 --fp32-eval
+Traceback (most recent call last):
+  File "/kaggle/working/sow22/eval/sow_math_eval.py", line 27, in <module>
+    from sow_math_infer import SowMathRNN, get_tokenizer
+  File "/kaggle/working/sow22/eval/sow_math_infer.py", line 29, in <module>
+    from sow_math_vocab import resolve_vocab_map
+ModuleNotFoundError: No module named 'sow_math_vocab'
+
+########## 7. summary (measured on Tesla T4) ##########
+  512tok 1x512  ckpt1         1.93 kt/s   265.7 ms/step vram 4.08 GB peak 3.93 GB
+  1024tok 2x512  ckpt1        2.19 kt/s   466.5 ms/step vram 4.60 GB peak 4.21 GB
+  2048tok 2x1024 ckpt1        2.27 kt/s   903.3 ms/step vram 5.48 GB peak 4.77 GB
+  2048tok 4x512  ckpt1        2.23 kt/s   917.1 ms/step vram 5.69 GB peak 4.77 GB
+  4096tok 2x2048 ckpt1        2.03 kt/s  2016.2 ms/step vram 6.68 GB peak 5.89 GB
+  6144tok 2x1024 accum3       2.15 kt/s  2851.7 ms/step vram 5.05 GB peak 4.77 GB
+  512tok 1x512  ckpt0         2.10 kt/s   244.0 ms/step vram 7.65 GB peak 7.28 GB
+  1024tok 2x512  ckpt0        2.38 kt/s   431.1 ms/step vram 10.74 GB peak 10.31 GB
+  2048tok 2x1024 ckpt0     rc=134 (no bench line)                 
+[done] 833 s on the card
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 1072843 bytes to __results__.html

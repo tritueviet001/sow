@@ -1,0 +1,49 @@
+/home/wall/.local/lib/python3.10/site-packages/torch/utils/cpp_extension.py:2356: UserWarning: TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'].
+  warnings.warn(
+[kernel] sow_recurrence_fp16    2 src (disk) compiled in 0s
+/home/wall/.local/lib/python3.10/site-packages/torch/utils/cpp_extension.py:2356: UserWarning: TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'].
+  warnings.warn(
+[kernel] sow_tmix_fp16          10 src (disk) compiled in 0s
+/home/wall/.local/lib/python3.10/site-packages/torch/utils/cpp_extension.py:2356: UserWarning: TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'].
+  warnings.warn(
+[kernel] sow_cmix_fp16          2 src (disk) compiled in 0s
+/home/wall/.local/lib/python3.10/site-packages/torch/utils/cpp_extension.py:2356: UserWarning: TORCH_CUDA_ARCH_LIST is not set, all archs for visible cards are included for compilation. 
+If this is not desired, please set os.environ['TORCH_CUDA_ARCH_LIST'].
+  warnings.warn(
+[kernel] sow_l2wrap_ce_fp16     2 src (disk) compiled in 0s
+[kernel] all extensions ready in 0s
+[data] nothing local -> fetching tritueviet/sow-math/data_pkg/math_add8m.bin ...
+[data] /home/wall/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/9f1aba006997a83e6dc450286e4441ea8a5fa2af/data_pkg/math_add8m.bin (290,958,068 B)
+[data] /home/wall/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/9f1aba006997a83e6dc450286e4441ea8a5fa2af/data_pkg/math_add8m.bin: 145,479,034 tokens
+hidden finite=False
+
+non-finite nodes (11):
+   Mix6Fn {'in0': ('nan', 'float16', 'BAD'), 'in1': ('1.003', 'float16', 'OK'), 'in2': ('0.9795', 'float16', 'OK'), 'in3': ('1.015', 'float16', 'OK'), 'in4': ('1.026', 'float16', 'OK'), 'in5': ('1.03', 'float16', 'OK'), 'in6': ('0.9639', 'float16', 'OK'), 'out0': ('nan', 'float16', 'BAD'), 'out1': ('nan', 'float16', 'BAD'), 'out2': ('nan', 'float16', 'BAD'), 'out3': ('nan', 'float16', 'BAD'), 'out4': ('nan', 'float16', 'BAD'), 'out5': ('nan', 'float16', 'BAD')}
+   AGateFn {'in0': ('0.6787', 'float16', 'OK'), 'in1': ('nan', 'float16', 'BAD'), 'out0': ('nan', 'float16', 'BAD')}
+   KkPreFn {'in0': ('nan', 'float16', 'BAD'), 'in1': ('0.7944', 'float16', 'OK'), 'in2': ('nan', 'float16', 'BAD'), 'in3': ('1.074', 'float16', 'OK'), 'out0': ('nan', 'float16', 'BAD'), 'out1': ('nan', 'float16', 'BAD'), 'out2': ('nan', 'float16', 'BAD')}
+   run_recurrence {'in0': ('nan', 'float16', 'BAD'), 'in1': ('nan', 'float16', 'BAD'), 'in2': ('nan', 'float16', 'BAD'), 'in3': ('nan', 'float16', 'BAD'), 'in4': ('nan', 'float16', 'BAD'), 'in5': ('nan', 'float16', 'BAD'), 'out': ('nan', 'float16', 'BAD')}
+   LnxRkvresXgFn {'in0': ('nan', 'float16', 'BAD'), 'in1': ('nan', 'float16', 'BAD'), 'in2': ('nan', 'float16', 'BAD'), 'in3': ('nan', 'float16', 'BAD'), 'in4': ('0.1637', 'float16', 'OK'), 'in5': ('1.094', 'float16', 'OK'), 'in6': ('0.09802', 'float16', 'OK'), 'in7': ('nan', 'float16', 'BAD'), 'out0': ('nan', 'float16', 'BAD')}
+   CmixFn {'in0': ('nan', 'float16', 'BAD'), 'in1': ('1.181', 'float32', 'OK'), 'in2': ('0.2585', 'float32', 'OK'), 'in3': ('0.8324', 'float32', 'OK'), 'out0': ('1.153e+04', 'float16', 'OK')}
+   VResGateFn {'in0': ('nan', 'float16', 'BAD'), 'in1': ('5.098', 'float16', 'OK'), 'in2': ('0.9312', 'float16', 'OK'), 'in3': ('nan', 'float16', 'BAD'), 'out0': ('nan', 'float16', 'BAD')}
+   blocks.10.ln2 {'out': ('nan', 'float32', 'BAD'), 'in0': ('nan', 'float32', 'BAD')}
+   blocks.11.ln1 {'out': ('nan', 'float32', 'BAD'), 'in0': ('nan', 'float32', 'BAD')}
+   blocks.11.ln2 {'out': ('nan', 'float32', 'BAD'), 'in0': ('nan', 'float32', 'BAD')}
+   ln_out {'out': ('nan', 'float32', 'BAD'), 'in0': ('nan', 'float32', 'BAD')}
+
+-- execution order, blocks 9-11 --
+  blocks.9.ln1                       out:ok(4.01,float32) in0:ok(738,float32)
+  blocks.9.ln2                       out:ok(3.97,float32) in0:ok(739,float32)
+  blocks.10.ln1                      out:ok(4.07,float32) in0:ok(750,float32)
+  blocks.10.ln2                      out:BAD(nan,float32) in0:BAD(nan,float32)
+  blocks.11.ln1                      out:BAD(nan,float32) in0:BAD(nan,float32)
+  blocks.11.ln2                      out:BAD(nan,float32) in0:BAD(nan,float32)
+  ln_out                             out:BAD(nan,float32) in0:BAD(nan,float32)
+
+-- the last finite / first non-finite boundary --
+  emb                                out:ok(0.1417,float32)
+  blocks.0.ln0                       out:ok(25.65,float32) in0:ok(0.1417,float32)
+  blocks.0.ln1                       out:ok(22.69,float32) in0:ok(25.64,float32)
+  Mix6Fn                             in0:BAD(nan,float16) in1:ok(1.003,float16) in2:ok(0.9795,float16) in3:ok(1.015,float16) in4:ok(1.026,float16) in5:ok(1.03,float16) in6:ok(0.9639,float16) out0:BAD(nan,float16) out1:BAD(nan,float16) out2:BAD(nan,float16) out3:BAD(nan,float16) out4:BAD(nan,float16) out5:BAD(nan,float16)

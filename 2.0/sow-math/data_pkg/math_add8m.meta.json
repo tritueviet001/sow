@@ -1,0 +1,13 @@
+{
+  "source": "ADD_base_8M.jsonl",
+  "field": "text",
+  "doc_count": 7992002,
+  "token_count": 145479034,
+  "avg_tokens_per_doc": 18.2,
+  "dtype": "uint16",
+  "eod_token": 0,
+  "vocab": 65536,
+  "shuffle_seed": 42,
+  "tool": "json2bin",
+  "shuffle_rng": "splitmix64 Fisher-Yates (sow_math_prepare.py uses numpy instead)"
+}

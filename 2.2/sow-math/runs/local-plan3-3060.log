@@ -1,0 +1,99 @@
+sow-math 2.2 -- do 3 viec dau cua PLAN.md (A1 / C3 / A2)
+date: 2026-11-03T16:30Z  host: wall  gpu: 1x RTX 3060 12GB  CUDA 12.4 SM=86
+binaries: build/sow_train_base = HEAD 48fd1d8 ; build/sow_train_opt = +A2 +C3a +C3b
+corpus: /home/wall/project/ai/sow-v2.0/2.0/sow-math/data_pkg/math_add8m.bin (277,5 MB)  data_warm=2 moi nhanh
+=================================== 1) A1: V65536 vs V221 o shape deploy (accum=3)
+--- bench V=65536 base : [bench] 5 warm + 15 timed  23.314 s  3.95 kt/s  1554.3 ms/step  loss~4.836  vram 5.07 GB  gnorm 17.185  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+--- bench V=65536 opt : [bench] 5 warm + 15 timed  23.443 s  3.93 kt/s  1562.8 ms/step  loss~4.836  vram 5.07 GB  gnorm 17.224  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+--- bench V=221 base : [vocab] map /home/wall/project/ai/sow-v2.0/2.1/sow-math/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=12 D=768 V=221 ... 90760704 params (90.76 M)
+[bench] 5 warm + 15 timed  18.080 s  5.10 kt/s  1205.3 ms/step  loss~2.423  vram 2.89 GB  gnorm 26.941  graph 1.35 GB (peak 2.61)  buf 10068 hit 10068
+--- bench V=221 opt : [vocab] map /home/wall/project/ai/sow-v2.0/2.1/sow-math/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+[build] L=12 D=768 V=221 ... 90760704 params (90.76 M)
+[bench] 5 warm + 15 timed  18.125 s  5.08 kt/s  1208.3 ms/step  loss~2.424  vram 2.89 GB  gnorm 27.401  graph 1.35 GB (peak 2.61)  buf 10068 hit 10068
+=================================== 2) A2: same seed, 20 buoc, so hoc co doi khong
+[step      1] loss=11.2287 (ema 11.2287)  lr=6.00e-06  gnorm=1415.070  3.89 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10467 hit 10407
+[step      2] loss=7.8285 (ema 10.8887)  lr=8.22e-06  gnorm=1006.012  3.94 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      3] loss=6.7732 (ema 10.4772)  lr=1.04e-05  gnorm=851.558  3.93 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      4] loss=5.5741 (ema 9.9869)  lr=1.27e-05  gnorm=492.122  3.92 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      5] loss=4.8434 (ema 9.4725)  lr=1.49e-05  gnorm=283.137  3.92 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      6] loss=4.4755 (ema 8.9728)  lr=1.71e-05  gnorm=177.936  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      7] loss=4.2031 (ema 8.4958)  lr=1.93e-05  gnorm=132.872  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      8] loss=4.0433 (ema 8.0506)  lr=2.16e-05  gnorm=130.842  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      9] loss=3.8912 (ema 7.6346)  lr=2.38e-05  gnorm=92.588  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     10] loss=3.7880 (ema 7.2500)  lr=2.60e-05  gnorm=58.378  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     11] loss=3.7306 (ema 6.8980)  lr=2.82e-05  gnorm=46.260  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     12] loss=3.6829 (ema 6.5765)  lr=3.05e-05  gnorm=41.761  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     13] loss=3.6230 (ema 6.2812)  lr=3.27e-05  gnorm=36.003  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     14] loss=3.6058 (ema 6.0136)  lr=3.49e-05  gnorm=29.637  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     15] loss=3.5471 (ema 5.7670)  lr=3.71e-05  gnorm=33.855  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     16] loss=3.5482 (ema 5.5451)  lr=3.94e-05  gnorm=25.736  3.90 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     17] loss=3.5156 (ema 5.3422)  lr=4.16e-05  gnorm=25.330  3.90 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     18] loss=3.4984 (ema 5.1578)  lr=4.38e-05  gnorm=20.144  3.90 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     19] loss=3.4660 (ema 4.9886)  lr=4.60e-05  gnorm=19.592  3.90 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     20] loss=3.4620 (ema 4.8359)  lr=4.83e-05  gnorm=17.202  3.90 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      1] loss=11.2287 (ema 11.2287)  lr=6.00e-06  gnorm=1415.070  3.88 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10467 hit 10407
+[step      2] loss=7.8285 (ema 10.8887)  lr=8.22e-06  gnorm=1006.012  3.93 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      3] loss=6.7732 (ema 10.4772)  lr=1.04e-05  gnorm=851.559  3.93 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      4] loss=5.5741 (ema 9.9869)  lr=1.27e-05  gnorm=492.124  3.92 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      5] loss=4.8434 (ema 9.4725)  lr=1.49e-05  gnorm=283.137  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      6] loss=4.4755 (ema 8.9728)  lr=1.71e-05  gnorm=177.930  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      7] loss=4.2031 (ema 8.4958)  lr=1.93e-05  gnorm=132.875  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      8] loss=4.0433 (ema 8.0506)  lr=2.16e-05  gnorm=130.841  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step      9] loss=3.8912 (ema 7.6346)  lr=2.38e-05  gnorm=92.546  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     10] loss=3.7880 (ema 7.2500)  lr=2.60e-05  gnorm=58.358  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     11] loss=3.7306 (ema 6.8980)  lr=2.82e-05  gnorm=46.232  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     12] loss=3.6829 (ema 6.5765)  lr=3.05e-05  gnorm=41.751  3.91 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     13] loss=3.6230 (ema 6.2812)  lr=3.27e-05  gnorm=35.995  3.90 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     14] loss=3.6058 (ema 6.0136)  lr=3.49e-05  gnorm=29.635  3.90 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     15] loss=3.5471 (ema 5.7670)  lr=3.71e-05  gnorm=33.915  3.89 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     16] loss=3.5483 (ema 5.5451)  lr=3.94e-05  gnorm=25.749  3.89 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     17] loss=3.5156 (ema 5.3422)  lr=4.16e-05  gnorm=25.417  3.89 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     18] loss=3.4984 (ema 5.1578)  lr=4.38e-05  gnorm=20.139  3.89 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     19] loss=3.4660 (ema 4.9886)  lr=4.60e-05  gnorm=19.681  3.89 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+[step     20] loss=3.4620 (ema 4.8359)  lr=4.83e-05  gnorm=17.188  3.88 kt/s  vram 5.07 GB  graph 2.85 GB (peak 4.77)  buf 10068 hit 10068
+=================================== 3) A2: phases=1 (ctx1024, 10 buoc)
+--- base
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.6  data 0.6/0.3  fwd 589.5/390.4  bwd 863.3/1159.9  reduce 0.1/0.0  norm 102.6/3.6  apply 0.7/17.0  gather 0.0/0.0  sync 16.3/0.0
+[phase]   1573.7 of 1573.7 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved out_L_ph_base/sow-final.pt
+--- opt
+[phase] 10 steps  host/gpu ms per step |  zg 0.6/2.5  data 0.6/0.2  fwd 284.0/390.5  bwd 1266.6/1158.6  reduce 0.0/0.0  norm 3.6/3.6  apply 0.7/16.9  gather 0.0/0.0  sync 16.3/0.0
+[phase]   1572.4 of 1572.5 ms/step accounted = 100%, 0.1 ms unaccounted per step
+[ckpt] saved out_L_ph_opt/sow-final.pt + out_L_ph_opt/sow-final.pt.dsam
+=================================== 4) ctx=10240 (mb=1 accum=3 ce_chunk=256)
+--- ctx10240 base rep1 : [bench] 3 warm + 9 timed  75.286 s  3.67 kt/s  8365.1 ms/step  loss~6.543  vram 9.95 GB  gnorm 28.736  graph 2.85 GB (peak 9.28)  buf 10068 hit 10068
+--- ctx10240 base rep2 : [bench] 3 warm + 9 timed  75.403 s  3.67 kt/s  8378.1 ms/step  loss~6.543  vram 9.95 GB  gnorm 28.715  graph 2.85 GB (peak 9.28)  buf 10068 hit 10068
+--- ctx10240 opt rep1 : [bench] 3 warm + 9 timed  75.440 s  3.66 kt/s  8382.2 ms/step  loss~6.543  vram 9.95 GB  gnorm 28.729  graph 2.85 GB (peak 9.28)  buf 10068 hit 10068
+--- ctx10240 opt rep2 : [bench] 3 warm + 9 timed  75.517 s  3.66 kt/s  8390.7 ms/step  loss~6.543  vram 9.95 GB  gnorm 28.726  graph 2.85 GB (peak 9.28)  buf 10068 hit 10068
+=================================== 5) C3b: chi phi save (tach rieng bang save_every=0 vs 2)
+--- base save_every=0 : wall=4.25s maxRSS=782188KB
+--- base save_every=2 : wall=8.88s maxRSS=782180KB
+--- opt save_every=0 : wall=4.01s maxRSS=782352KB
+--- opt save_every=2 : wall=12.60s maxRSS=782348KB
+=================================== 6) C3a: replay vs restore .dsam (ctx=10240, step0=1000)
+-rw-rw-r-- 1 wall wall 6442 Nov  3 23:28 out_ctx10/ckpt_last.pt.dsam
+--- base (replay) : [data] sampler walked 1000 windows forward (resume at step 1000)
+wall=0.65s
+--- opt (restore) : [data] sampler position restored from out_ctx10/ckpt_last.pt.dsam (1000 sample() calls, resume at step 1000) -- no replay
+wall=3.17s
+=================================== 7) C3a: fallback replay khi khong co .dsam
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[data] sampler walked 4 windows forward (resume at step 4) -- no out_L_fb/ckpt_last.pt.dsam, so the stream is REPLAYED (4 host draws); saves from now on carry the state and this is paid once
+RC_DONE
+=================================== 8) C3b do LAI cach ly: save vao tmpfs (/dev/shm), 1 save/run, so-le 3 luc
+ly do: luong ext4 o muc 5) nhieu noise (opt se=2 co luc 12,60s) vi writeback cua dia xen vao
+ckpt = 1.39 GB, leaf to nhất head.weight = 50.668.288 float = 201 MB (chi phia base tam thoi cap phat)
+- rep1 base save_every=0 : wall=5.42s
+- rep1 base save_every=3 : wall=5.39s
+- rep1 opt save_every=0 : wall=3.80s
+- rep1 opt save_every=3 : wall=4.65s
+- rep2 base save_every=0 : wall=3.99s
+- rep2 base save_every=3 : wall=5.43s
+- rep2 opt save_every=0 : wall=3.82s
+- rep2 opt save_every=3 : wall=4.62s
+- rep3 base save_every=0 : wall=3.98s
+- rep3 base save_every=3 : wall=5.38s
+- rep3 opt save_every=0 : wall=3.82s
+- rep3 opt save_every=3 : wall=4.65s
+ket luan: save = (save_every=3) - (save_every=0), moi rep

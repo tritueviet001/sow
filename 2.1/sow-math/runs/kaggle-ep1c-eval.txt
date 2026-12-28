@@ -1,0 +1,70 @@
+/kaggle/src/script.py:542: DeprecationWarning: Python 3.14 will, by default, filter extracted tar archives and reject files or modify their metadata. Use the filter argument to control this behavior.
+  tar.extractall(HERE)
+[setup] materialised 8 files under /kaggle/working/sow_eval
+[eval] weights: /kaggle/input/notebooks/tritueviet/sow-math-fp16-epoch1c/sow-math-fp16-final.pth (764.5 MB)
+
+############################## BITNET (post-hoc ternary probe) ##############################
+$ /usr/bin/python3 /kaggle/working/sow_eval/sow_math_eval.py --weights /kaggle/input/notebooks/tritueviet/sow-math-fp16-epoch1c/sow-math-fp16-final.pth --test /kaggle/working/sow_eval/eval_data/ADD_base_test.jsonl --limit 500 --bitnet
+[load] /kaggle/input/notebooks/tritueviet/sow-math-fp16-epoch1c/sow-math-fp16-final.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] ternarized 72 backbone matrices + int8 activations | blocks.0.att.key: -1=34.0% 0=32.2% +1=33.9%
+  50/500  exact=0/50 (0.0%)  53s
+  100/500  exact=0/100 (0.0%)  104s
+  150/500  exact=0/150 (0.0%)  156s
+  200/500  exact=0/200 (0.0%)  207s
+  250/500  exact=0/250 (0.0%)  258s
+  300/500  exact=0/300 (0.0%)  309s
+  350/500  exact=0/350 (0.0%)  360s
+  400/500  exact=0/400 (0.0%)  411s
+  450/500  exact=0/450 (0.0%)  462s
+  500/500  exact=0/500 (0.0%)  513s
+
+=== exact-match 0/500 = 0.00% | 12000 gen tok in 513s (23.4 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '723 + 909 = ?'  ref='1632'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '-757 + -567 = ?'  ref='-1324'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '1636 - 603 = ?'  ref='1033'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '908 - -1727 = ?'  ref='2635'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '1494 + 9 = ?'  ref='1503'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+  ✗ '356 - -1649 = ?'  ref='2005'  pred='- - - - - - - - - - - - - - - - - - - - - - - -'
+
+############################## FP32 (raw master weights) ##############################
+$ /usr/bin/python3 /kaggle/working/sow_eval/sow_math_eval.py --weights /kaggle/input/notebooks/tritueviet/sow-math-fp16-epoch1c/sow-math-fp16-final.pth --test /kaggle/working/sow_eval/eval_data/ADD_base_test.jsonl --limit 500 --fp32-eval
+[load] /kaggle/input/notebooks/tritueviet/sow-math-fp16-epoch1c/sow-math-fp16-final.pth on cuda | 500 cases from ADD_base_test.jsonl
+[quant] dense fp32 weights, no quantization (pass --bitnet for the post-hoc ternary probe)
+  50/500  exact=0/50 (0.0%)  33s
+  100/500  exact=0/100 (0.0%)  65s
+  150/500  exact=0/150 (0.0%)  97s
+  200/500  exact=0/200 (0.0%)  129s
+  250/500  exact=0/250 (0.0%)  161s
+  300/500  exact=0/300 (0.0%)  193s
+  350/500  exact=0/350 (0.0%)  225s
+  400/500  exact=0/400 (0.0%)  257s
+  450/500  exact=0/450 (0.0%)  289s
+  500/500  exact=0/500 (0.0%)  322s
+
+=== exact-match 0/500 = 0.00% | 12000 gen tok in 322s (37.3 tok/s)
+===   operands within +-999 (seen in ADD_base_8M): 0/118 = 0.00%
+===   operand beyond +-999 (extrapolation): 0/382 = 0.00%
+  ✗ '-605 + 264 = ?'  ref='-341'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '-256 + -1888 = ?'  ref='-2144'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '723 + 909 = ?'  ref='1632'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '-757 + -567 = ?'  ref='-1324'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '-3 + 1637 = ?'  ref='1634'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '1636 - 603 = ?'  ref='1033'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '-1968 + -1933 = ?'  ref='-3901'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '908 - -1727 = ?'  ref='2635'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '1494 + 9 = ?'  ref='1503'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+  ✗ '356 - -1649 = ?'  ref='2005'  pred='= = = = = = = = = = = = = = = = = = = = = = = ='
+
+[eval] done
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 824173 bytes to __results__.html

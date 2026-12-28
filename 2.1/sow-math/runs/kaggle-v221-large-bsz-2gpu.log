@@ -1,0 +1,126 @@
+[dtype] resolved fp32 (bf16_tensor_core=False, sm_75) | fused=False | master + optimiser stay fp32
+[kernel] sow_recurrence         2 src (embedded) compiled in 21s
+[kernel] all extensions ready in 21s
+[ddp] rank 0 -> cuda:0 (Tesla T4)
+[ddp] rank 1 -> cuda:1 (Tesla T4)
+[r1] [env] rank 1/2 on Tesla T4 sm_75, torch 2.11.0+cu128, out_dir=/kaggle/working
+[r0] [env] rank 0/2 on Tesla T4 sm_75, torch 2.11.0+cu128, out_dir=/kaggle/working
+[r0] [cfg] {"smoke": false, "smoke_steps": 200, "data_file": "", "hf_repo": "tritueviet/sow-math", "hf_file": "data_pkg/math_add8m.bin", "ctx_len": 512, "micro_bsz": 8, "n_layer": 12, "nproc": 2, "zero_opt": false, "n_embd": 768, "vocab_size": 65536, "vocab_map": "", "vocab_map_sha": "", "head_size": 64, "dtype": "fp32", "use_fused": false, "head_bf16": false, "cache_codes": true, "codes_dtype": "int8", "grad_fp32": true, "skip_nonfinite": true, "max_skip_steps": 200, "residual_fp32": true, "bitnet": true, "lr_init": 0.0006, "lr_final": 6e-05, "warmup_steps": 267, "warmup_tokens": 0, "beta1": 0.9, "beta2": 0.99, "adam_eps": 1e-18, "weight_decay": 0.1, "grad_clip": 1.0, "exit_tokens": 0, "time_budget_min": 25, "ckpt_every_min": 30, "keep_prev": true, "ce_chunk": 2048, "sampler": "epoch", "eval_every_steps": 1000, "eval_windows": 64, "eval_holdout": 1024, "seed": 42, "out_dir": "/kaggle/working", "resume": "none", "grad_cp": false, "wandb_project": "sow-math-bf16", "wandb_run_name": "", "bench_bsz": "14,16,20,24,32", "bench_fused": 0, "bench_head_bf16": 0, "bench_grad_cp": "0,1", "bench_zero_opt": "0,1", "bench_steps": 20, "plan": false, "plan_bsz": "", "vram_budget_gb": 15.0, "bf16": false, "compute_dt": null}
+[r1] [cfg] {"smoke": false, "smoke_steps": 200, "data_file": "", "hf_repo": "tritueviet/sow-math", "hf_file": "data_pkg/math_add8m.bin", "ctx_len": 512, "micro_bsz": 8, "n_layer": 12, "nproc": 2, "zero_opt": false, "n_embd": 768, "vocab_size": 65536, "vocab_map": "", "vocab_map_sha": "", "head_size": 64, "dtype": "fp32", "use_fused": false, "head_bf16": false, "cache_codes": true, "codes_dtype": "int8", "grad_fp32": true, "skip_nonfinite": true, "max_skip_steps": 200, "residual_fp32": true, "bitnet": true, "lr_init": 0.0006, "lr_final": 6e-05, "warmup_steps": 267, "warmup_tokens": 0, "beta1": 0.9, "beta2": 0.99, "adam_eps": 1e-18, "weight_decay": 0.1, "grad_clip": 1.0, "exit_tokens": 0, "time_budget_min": 25, "ckpt_every_min": 30, "keep_prev": true, "ce_chunk": 2048, "sampler": "epoch", "eval_every_steps": 1000, "eval_windows": 64, "eval_holdout": 1024, "seed": 42, "out_dir": "/kaggle/working", "resume": "none", "grad_cp": false, "wandb_project": "sow-math-bf16", "wandb_run_name": "", "bench_bsz": "14,16,20,24,32", "bench_fused": 0, "bench_head_bf16": 0, "bench_grad_cp": "0,1", "bench_zero_opt": "0,1", "bench_steps": 20, "plan": false, "plan_bsz": "", "vram_budget_gb": 15.0, "bf16": false, "compute_dt": null}
+[r1] [ddp] process group up (nccl, 2 ranks)
+[r0] [ddp] process group up (nccl, 2 ranks)
+[kernel] sow_recurrence         2 src (embedded) compiled in 0s
+[kernel] all extensions ready in 0s
+[kernel] sow_recurrence         2 src (embedded) compiled in 0s
+[kernel] all extensions ready in 0s
+[data] nothing local -> fetching tritueviet/sow-math/data_pkg/math_add8m.bin ...
+[data] nothing local -> fetching tritueviet/sow-math/data_pkg/math_add8m.bin ...
+[data] /root/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/93de5cf42e219e4501103fe525e985f893bfc78e/data_pkg/math_add8m.bin (290,958,068 B)
+[data] vocab map -> /root/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/93de5cf42e219e4501103fe525e985f893bfc78e/data_pkg/vocab_map.npz (3,594 B)
+[r1] [vocab] map compact: vocab_size 65536 -> 221 (distinct=220 max_id=41693, sha1=3d817e1edcb3)
+[data] /root/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/93de5cf42e219e4501103fe525e985f893bfc78e/data_pkg/math_add8m.bin (290,958,068 B)
+[data] vocab map -> /root/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/93de5cf42e219e4501103fe525e985f893bfc78e/data_pkg/vocab_map.npz (3,594 B)
+[r0] [vocab] map compact: vocab_size 65536 -> 221 (distinct=220 max_id=41693, sha1=3d817e1edcb3)
+[r1] [model] L12 D768 V221 = 90,760,704 params | BitNet b1.58 ternary + fp32 compute + eager ops
+[r1] [model] master fp32 0.36 GB + AdamW fp32 0.73 GB = 1.09 GB resident PER RANK (every rank holds a full replica)
+[r1] [model] planner peak ~8.86 GB per GPU vs budget 15.00 GB (OK)
+[r0] [model] L12 D768 V221 = 90,760,704 params | BitNet b1.58 ternary + fp32 compute + eager ops
+[r0] [model] master fp32 0.36 GB + AdamW fp32 0.73 GB = 1.09 GB resident PER RANK (every rank holds a full replica)
+[r0] [model] planner peak ~8.86 GB per GPU vs budget 15.00 GB (OK)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[data] /root/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/93de5cf42e219e4501103fe525e985f893bfc78e/data_pkg/math_add8m.bin: 145,479,034 tokens
+[data] epoch sampler: 284,137 windows x 512 tok = 145,478,144 token = ONE pass (35,517 steps/GPU)
+[data] held out 1,024 windows (0.36% of tokens) -> 64 scored per eval (32,768 token)
+[r1] [data] sampler=epoch windows=284,137 ctx=512 one pass = 144,953,856 token = 17,695 steps at 8,192 tok/step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[ternary:init] blocks.0.att.key: -1=34.58% 0=30.93% +1=34.49%
+[ternary:init] blocks.0.ffn.key: -1=34.52% 0=30.94% +1=34.53%
+[ternary:init] blocks.11.att.value: -1=34.49% 0=31.00% +1=34.51%
+[data] /root/.cache/huggingface/hub/datasets--tritueviet--sow-math/snapshots/93de5cf42e219e4501103fe525e985f893bfc78e/data_pkg/math_add8m.bin: 145,479,034 tokens
+[data] epoch sampler: 284,137 windows x 512 tok = 145,478,144 token = ONE pass (35,517 steps/GPU)
+[data] held out 1,024 windows (0.36% of tokens) -> 64 scored per eval (32,768 token)
+[r0] [data] sampler=epoch windows=284,137 ctx=512 one pass = 144,953,856 token = 17,695 steps at 8,192 tok/step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[bench] fused=0 head_bf16=0 grad_cp=0 zero_opt=0 micro_bsz= 14 tokens/step= 14336  8.43 kt/s step= 1700.0ms peak_vram=13.76GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[bench] fused=0 head_bf16=0 grad_cp=0 zero_opt=0 micro_bsz=16: OOM -> skipping larger sizes
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 0/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[bench] fused=0 head_bf16=0 grad_cp=0 zero_opt=1 micro_bsz= 14 tokens/step= 14336  7.79 kt/s step= 1839.2ms peak_vram=13.40GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 0/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[bench] fused=0 head_bf16=0 grad_cp=0 zero_opt=1 micro_bsz=16: OOM -> skipping larger sizes
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 14 tokens/step= 14336  5.71 kt/s step= 2510.0ms peak_vram= 2.90GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 16 tokens/step= 16384  5.71 kt/s step= 2867.9ms peak_vram= 3.10GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 20 tokens/step= 20480  5.89 kt/s step= 3476.3ms peak_vram= 3.51GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 24 tokens/step= 24576  5.81 kt/s step= 4227.5ms peak_vram= 3.97GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 32 tokens/step= 32768  5.92 kt/s step= 5537.1ms peak_vram= 4.88GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 0/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 14 tokens/step= 14336  5.61 kt/s step= 2554.9ms peak_vram= 2.54GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 0/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 16 tokens/step= 16384  5.65 kt/s step= 2901.2ms peak_vram= 2.74GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 0/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 20 tokens/step= 20480  5.83 kt/s step= 3510.3ms peak_vram= 3.15GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 0/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 24 tokens/step= 24576  5.80 kt/s step= 4235.5ms peak_vram= 3.60GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 0/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 32 tokens/step= 32768  5.90 kt/s step= 5557.9ms peak_vram= 4.52GB (x2 GPUs)
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 1/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 1/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 1/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 1/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 1/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 1/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[opt] AdamW fp32: 1x=5,477,376 2x=9,216 decay=85,274,112
+[opt] ZeRO-1: rank 1/2 holds 45,380,352 of 90,760,704 params' AdamW state (50.0% of the 8 B/param); the rest is broadcast back after each step
+[r1] [ddp] param checksum after bench: 29823.491607
+[bench] ---- summary ----
+[bench] fused=0 head_bf16=0 grad_cp=0 zero_opt=0 micro_bsz= 14:  8.43 kt/s, step  1700.0ms, peak 13.76GB, 243M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=0 zero_opt=1 micro_bsz= 14:  7.79 kt/s, step  1839.2ms, peak 13.40GB, 224M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 14:  5.71 kt/s, step  2510.0ms, peak  2.90GB, 164M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 16:  5.71 kt/s, step  2867.9ms, peak  3.10GB, 165M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 20:  5.89 kt/s, step  3476.3ms, peak  3.51GB, 170M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 24:  5.81 kt/s, step  4227.5ms, peak  3.97GB, 167M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=0 micro_bsz= 32:  5.92 kt/s, step  5537.1ms, peak  4.88GB, 170M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 14:  5.61 kt/s, step  2554.9ms, peak  2.54GB, 162M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 16:  5.65 kt/s, step  2901.2ms, peak  2.74GB, 163M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 20:  5.83 kt/s, step  3510.3ms, peak  3.15GB, 168M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 24:  5.80 kt/s, step  4235.5ms, peak  3.60GB, 167M tok/8h session
+[bench] fused=0 head_bf16=0 grad_cp=1 zero_opt=1 micro_bsz= 32:  5.90 kt/s, step  5557.9ms, peak  4.52GB, 170M tok/8h session
+[bench] zero_opt 1 vs 0 @bsz=14 grad_cp=0: -7.6% kt/s, -0.36GB peak (13.40 vs 13.76 GB)
+[bench] zero_opt 1 vs 0 @bsz=14 grad_cp=1: -1.8% kt/s, -0.36GB peak (2.54 vs 2.90 GB)
+[bench] zero_opt 1 vs 0 @bsz=16 grad_cp=1: -1.1% kt/s, -0.36GB peak (2.74 vs 3.10 GB)
+[bench] zero_opt 1 vs 0 @bsz=20 grad_cp=1: -1.0% kt/s, -0.36GB peak (3.15 vs 3.51 GB)
+[bench] zero_opt 1 vs 0 @bsz=24 grad_cp=1: -0.2% kt/s, -0.36GB peak (3.60 vs 3.97 GB)
+[bench] zero_opt 1 vs 0 @bsz=32 grad_cp=1: -0.4% kt/s, -0.36GB peak (4.52 vs 4.88 GB)
+[r0] [ddp] param checksum after bench: 29823.491607
+[ddp] all 2 ranks finished cleanly
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 1104858 bytes to __results__.html

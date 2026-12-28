@@ -1,0 +1,130 @@
+# vocab_map — cổng 13 và các con số §D của README, đo trên máy dev 1x RTX 3060 (sm=86), 2026-11-02.
+# Corpus: ../../2.0/sow-math/data_pkg/math_add8m.bin (145.479.034 token, 220 id distinct, id lớn nhất 41693).
+# Map:    ../../2.1/sow-math/data_pkg/vocab_map.npz  (compact 65536 -> 221, file sha1 3d817e1edcb3a524d816b9e12210c27ac3bd895b).
+# build:  `make train vocab_check` (src/vocab.cu trong engine, không link zlib).
+# Năm phần: 1 = nguyên văn cổng 13; 2 = dòng từ chối của engine KHÔNG-map (đúng config [scan]);
+# 3 = `plan=1` ở shape deploy V221; 4 = đếm 72 ma trận Muon + emb/head từ checkpoint V221 mà cổng ghi;
+# 5 = diễn tập leg 3c ĐÚNG như kernel Kaggle sẽ gọi (map lấy từ blob layout, không phải từ 2.1 trực tiếp).
+
+================ 1. GATE: python3 tests/vocab_map.py  (KEEP=1) ================
+[parse] the in-tree reader, entry by entry, against numpy
+  [map:deployed:load] ok
+  [map:deployed] ok — compact V=221 fwd_hash=1f06d0c9df811083
+  [map:incompressible:load] ok
+  [map:incompressible] ok — compact V=65536 fwd_hash=1e9779bc7c1fff3f
+  [map:stored:load] ok
+  [map:stored] ok — compact V=65536 fwd_hash=1e9779bc7c1fff3f
+  [map:long-match:load] ok
+  [map:long-match] ok — compact V=221 fwd_hash=3efea5ec990bfe03
+  [map:prefix:load] ok
+  [map:prefix] ok — prefix V=1024 fwd_hash=14650fb0739d0383
+  [map:corrupt] ok — [vocab] /home/wall/project/ai/sow-v2.0/2.2/sow-math/out_vocab/m_corrupt.npz/fwd: entry 'fwd.npy' fai
+[remap] the ids the engine feeds the model, against a corpus numpy renumbered itself
+  [remap:runs] ok
+  [remap:x] ok — 1024 ids, byte-identical
+  [remap:y] ok — 1024 targets, byte-identical
+  [remap:grads] ok — worst rel diff 7.61e-05 over 72 params
+      loss (reported, not judged): mapped 5.532838 and again 5.535961 — same path 3.1e-03; pre-remapped 5.537000 — cross path 4.2e-03
+  [remap:second-mapped-run] ok — the noise figure above is measured, so the run has to work
+[scan] the map lets a corpus through that the unmapped engine refuses — and only that
+  [scan:unmapped-refuses] ok — the refusal has to name the largest id it saw
+  [scan:mapped-accepts] ok — the same file under the map must not be refused
+[auto] vocab_map=auto looks next to the corpus, in exactly one place
+  [auto:finds] ok — found, V=221
+  [auto:names-the-place] ok — a missed map must say where it looked, not just that it looked
+[guard] resume identity: the cases that must exit 2 before the first step
+  [guard:setup] ok
+  [guard:same-map-passes] ok — sha1 3d817e1edcb3
+  [guard:different-map-fatal] ok — the pair cfg8 cannot tell apart must still be refused
+  [guard:no-record-fatal] ok — an unknown map identity is not a pass
+  [guard:record-without-map] ok — V matches, so only the record can catch this one
+  [guard:corrupt-map-fatal] ok — which check catches it depends on which byte flipped; what matters is that the run stops — [vocab] /home/wall/project/ai/sow-v2.0/2.2/sow-math/out_vocab/m_corrupt.npz/fwd:
+  [guard:wrong-corpus-fatal] ok — 145.479.034 tokens is the fact being checked, not the file name
+  [guard:vocab-conflict] ok — an explicit V the map contradicts stops the run instead of being overruled quietly
+  [guard:missing-path-fatal] ok — an explicit path is not optional
+  [guard:none-means-none] ok — vocab_map=none applies no map and leaves V exactly as the caller gave it
+[v221] the deployed shape: 90.760.704 params and ten real steps over the real corpus
+  [v221:runs] ok
+  [v221:params] ok — [build] L=12 D=768 V=221 ... 90760704 params (90.76 M) [diag s1] top grad norms (of 399 params):
+  [v221:no-nan] ok — 1 diag lines, worst nan count 0
+  [v221:learns] ok — 5.4489 -> 1.8949 over 10 steps (ln 221 = 5.3982)
+  [v221:grads-sane] ok — worst family ffn.value.weight: max/median 1.19 over the top-14 (emb.weight holds 99.7% of the total gnorm at step 1, which is what an embedding of a 220-token corpus does)
+  [v221:record-saved] ok — the record beside the checkpoint is what the resume guard reads
+
+vocab_map: 36 checks, 0 failed — PASS
+
+================ 2. refusal của engine KHÔNG-map, đúng config [scan] của cổng ================
+$ ./build/sow_train n_layer=2 micro_bsz=2 ctx_len=512 seed=42 data_warm=1 steps=1 vocab_size=221 data=../../2.0/sow-math/data_pkg/math_add8m.bin out_dir=out_refuse
+[build] L=2 D=768 V=221 ...[data] !! ../../2.0/sow-math/data_pkg/math_add8m.bin holds 733707 of 1048704 sampled token ids >= vocab_size=221 (largest seen 41693). The embedding would read and WRITE device memory outside the table: gradients land on unrelated tensors and the loss depends on what the allocator recycled. Either train through a map (vocab_map=auto takes the vocab_map.npz sitting next to the corpus, vocab_map=<path> an explicit one) or set a vocab_size above its largest id. -> synthetic tokens instead.
+[data] synthetic tokens (no corpus) — plumbing/latency only
+
+================ 3. plan=1 ở shape deploy V221 (map thật của 2.1) ================
+$ ./build/sow_train n_layer=12 n_embd=768 head_size=64 ctx_len=512 chunk_len=16 micro_bsz=2 accum=2 seed=42 vocab_map=../../2.1/sow-math/data_pkg/vocab_map.npz data=<corpus> plan=1
+[vocab] map ../../2.1/sow-math/data_pkg/vocab_map.npz: mode=compact 65536 -> 221 (distinct=220, max_id=41693, corpus=145479034 tokens, sha1=3d817e1edcb3a524d816b9e12210c27ac3bd895b)
+
+=== sow-math 2.2 — plan ===
+model      : L=12  D=768  heads=12  head_size=64  V=221  ffn=3072  ctx=512  chunk=16  bitnet=1  grad_ckpt=0
+params     : 90760704  (~0.09 B)
+fp32 optim : master=0.34 GB  grads=0.34 GB  adam(m,v)=0.68 GB  => 1.35 GB static
+activation : ~0.84 GB (no checkpointing, bsz=2*ctx=512, all L layers)  |  ~0.14 GB with grad-checkpoint  [lower bound; the CE chunk adds ~16 x [ce_chunk,V] fp32 buffers. Measured peaks in README.md]
+budget     : one T4 = ~14 GB usable, and it must hold static + ONE micro-batch graph.
+
+================ 4. 72 ma trận Muon và emb+head, đếm từ checkpoint V221 cổng vừa ghi ================
+$ python3 (read_sowc of tools/sowc2pt.py) out_vocab/v221/sow-final.pt
+tensors 402, params 90760704
+Muon matrices: 72 = 84934656 params = 93.6 %
+  per layer: att.key.weight, att.output.weight, att.receptance.weight, att.value.weight, ffn.key.weight, ffn.value.weight
+emb+head: emb.weight,head.weight = 339456 params = 0.37 %
+rest (normals, scalars, time-decay w1/w2/a1/a2 ...): 5486592 params
+
+================ 5. diễn tập leg 3c ĐÚNG như kernel Kaggle sẽ gọi ================
+# blob dựng WORK/data_pkg/vocab_map.npz; leg 3c trong kernel sinh ra là:
+#   SOW_CORPUS=<corpus> SOW_VMAP=<WORK>/data_pkg/vocab_map.npz python3 tests/vocab_map.py   (check=False)
+$ rm -rf /tmp/sow22_3c && mkdir -p /tmp/sow22_3c/data_pkg && cp ../../2.1/sow-math/data_pkg/vocab_map.npz /tmp/sow22_3c/data_pkg/
+$ SOW_CORPUS=/home/wall/project/ai/sow-v2.0/2.0/sow-math/data_pkg/math_add8m.bin SOW_VMAP=/tmp/sow22_3c/data_pkg/vocab_map.npz python3 tests/vocab_map.py
+[parse] the in-tree reader, entry by entry, against numpy
+  [map:deployed:load] ok
+  [map:deployed] ok — compact V=221 fwd_hash=1f06d0c9df811083
+  [map:incompressible:load] ok
+  [map:incompressible] ok — compact V=65536 fwd_hash=1e9779bc7c1fff3f
+  [map:stored:load] ok
+  [map:stored] ok — compact V=65536 fwd_hash=1e9779bc7c1fff3f
+  [map:long-match:load] ok
+  [map:long-match] ok — compact V=221 fwd_hash=3efea5ec990bfe03
+  [map:prefix:load] ok
+  [map:prefix] ok — prefix V=1024 fwd_hash=14650fb0739d0383
+  [map:corrupt] ok — [vocab] /home/wall/project/ai/sow-v2.0/2.2/sow-math/out_vocab/m_corrupt.npz/fwd: entry 'fwd.npy' fai
+[remap] the ids the engine feeds the model, against a corpus numpy renumbered itself
+  [remap:runs] ok
+  [remap:x] ok — 1024 ids, byte-identical
+  [remap:y] ok — 1024 targets, byte-identical
+  [remap:grads] ok — worst rel diff 4.21e-05 over 72 params
+      loss (reported, not judged): mapped 5.534257 and again 5.534803 — same path 5.5e-04; pre-remapped 5.537098 — cross path 2.8e-03
+  [remap:second-mapped-run] ok — the noise figure above is measured, so the run has to work
+[scan] the map lets a corpus through that the unmapped engine refuses — and only that
+  [scan:unmapped-refuses] ok — the refusal has to name the largest id it saw
+  [scan:mapped-accepts] ok — the same file under the map must not be refused
+[auto] vocab_map=auto looks next to the corpus, in exactly one place
+  [auto:finds] ok — found, V=221
+  [auto:names-the-place] ok — a missed map must say where it looked, not just that it looked
+[guard] resume identity: the cases that must exit 2 before the first step
+  [guard:setup] ok
+  [guard:same-map-passes] ok — sha1 3d817e1edcb3
+  [guard:different-map-fatal] ok — the pair cfg8 cannot tell apart must still be refused
+  [guard:no-record-fatal] ok — an unknown map identity is not a pass
+  [guard:record-without-map] ok — V matches, so only the record can catch this one
+  [guard:corrupt-map-fatal] ok — which check catches it depends on which byte flipped; what matters is that the run stops — [vocab] /home/wall/project/ai/sow-v2.0/2.2/sow-math/out_vocab/m_corrupt.npz/fwd:
+  [guard:wrong-corpus-fatal] ok — 145.479.034 tokens is the fact being checked, not the file name
+  [guard:vocab-conflict] ok — an explicit V the map contradicts stops the run instead of being overruled quietly
+  [guard:missing-path-fatal] ok — an explicit path is not optional
+  [guard:none-means-none] ok — vocab_map=none applies no map and leaves V exactly as the caller gave it
+[v221] the deployed shape: 90.760.704 params and ten real steps over the real corpus
+  [v221:runs] ok
+  [v221:params] ok — [build] L=12 D=768 V=221 ... 90760704 params (90.76 M) [diag s1] top grad norms (of 399 params):
+  [v221:no-nan] ok — 1 diag lines, worst nan count 0
+  [v221:learns] ok — 5.4475 -> 1.9078 over 10 steps (ln 221 = 5.3982)
+  [v221:grads-sane] ok — worst family ffn.value.weight: max/median 1.19 over the top-14 (emb.weight holds 99.7% of the total gnorm at step 1, which is what an embedding of a 220-token corpus does)
+  [v221:record-saved] ok — the record beside the checkpoint is what the resume guard reads
+
+vocab_map: 36 checks, 0 failed — PASS
+rc=0 (leg chạy với check=False trong kernel, nên rc của chính nó không làm chết kernel)

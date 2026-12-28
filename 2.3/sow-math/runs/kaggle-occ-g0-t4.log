@@ -1,0 +1,918 @@
+[cfg] {"bench_steps": 15, "bench_warm": 5, "ce_chunk": 512, "chunk_len": 16, "data": "", "data_warm": 1, "do_bench": 0, "do_ckpt_equiv": 1, "do_dpcheck": 1, "do_eval": 0, "do_gradcheck": 1, "do_plan": 1, "do_train": 0, "do_vocab_map": 1, "dpres": 0, "dpres_split": 12, "dpres_steps": 30, "eval_gpu": 1, "eval_limit": 60, "exit_tokens": 0, "head_size": 64, "hf_file": "data_pkg/math_add8m.bin", "hf_repo": "tritueviet/sow-math", "hf_token": "", "lr_final": 6e-05, "lr_init": 0.0006, "mem": 1, "mem_accum": 3, "mem_ce_chunk": 256, "mem_ctx": 10240, "mem_every": 3, "mem_offload": 1, "mem_steps": 12, "mucut": 0, "mucut_steps": 40, "muon_lr": 30, "n_embd": 768, "n_layer": 12, "occ": 1, "out_dir": "/kaggle/working/run1", "ovl": 0, "ovl_ring": "2,8,23@16", "ovl_steps": 40, "phases": 0, "pinab": 0, "pinab_steps": 40, "probe": 0, "probe_steps": 60, "ptxasv": 1, "resume_leg": 0, "resume_steps": 0, "save_every": 0, "scale": 0, "scale_ctx": 10240, "scale_groups": "fit16,over,long,dp,plan13", "scale_peak": 14.56, "scale_steps": 12, "scale_warm": 3, "seed": 42, "shm_mb": 0, "sm": 75, "suite": 1, "train_accum": 3, "train_ctx_len": 1024, "train_extra": "", "train_grad_ckpt": 1, "train_micro_bsz": 2, "train_opt": "adamw", "train_steps": 120, "train_zero_cut": "", "vocab_map": "", "vocab_size": 65536, "warmup_steps": 267, "world": 1}
+[setup] 30 files under /kaggle/working/sow22
+
+########## 0. the card ##########
+[13:56:33] $ nvcc --version | tail -2
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+[13:56:33] $ nvidia-smi -L
+GPU 0: Tesla T4 (UUID: GPU-d08b5c4f-b882-79fe-8533-544f7a1b1e61)
+GPU 1: Tesla T4 (UUID: GPU-6a3552b1-6dc5-9ede-7566-6f477c1cafad)
+[13:56:33] $ nvidia-smi --query-gpu=index,name,memory.total --format=csv
+index, name, memory.total [MiB]
+0, Tesla T4, 15360 MiB
+1, Tesla T4, 15360 MiB
+[13:56:33] $ nproc; grep -c ^processor /proc/cpuinfo
+4
+4
+[13:56:33] $ free -g | head -2
+               total        used        free      shared  buff/cache   available
+Mem:              31           1          26           0           4          30
+[13:56:33] $ df -h /dev/shm | tail -1
+shm              14G     0   14G   0% /dev/shm
+
+########## 1. build for sm_75 ##########
+[13:56:33] $ make SM=75 -j2 PTXASV=1 all
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/core.cu -o src/core.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/wkv7.cu -o src/wkv7.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_bwdILi4ELi8EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_bwdILi4ELi8EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 63 registers, used 1 barriers, 144 bytes smem, 480 bytes cmem[0]
+ptxas info    : Compile time = 117.558 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_fwdILi4ELi8EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_fwdILi4ELi8EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 42 registers, used 1 barriers, 80 bytes smem, 432 bytes cmem[0]
+ptxas info    : Compile time = 7.199 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_bwdILi4ELi16EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_bwdILi4ELi16EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 62 registers, used 1 barriers, 144 bytes smem, 480 bytes cmem[0]
+ptxas info    : Compile time = 15.661 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_fwdILi4ELi16EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_fwdILi4ELi16EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 44 registers, used 1 barriers, 80 bytes smem, 432 bytes cmem[0]
+ptxas info    : Compile time = 6.426 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_bwdILi8ELi8EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_bwdILi8ELi8EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 68 registers, used 1 barriers, 288 bytes smem, 480 bytes cmem[0]
+ptxas info    : Compile time = 20.663 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_fwdILi8ELi8EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_fwdILi8ELi8EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 55 registers, used 1 barriers, 160 bytes smem, 432 bytes cmem[0]
+ptxas info    : Compile time = 10.593 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_bwdILi8ELi16EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_bwdILi8ELi16EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 68 registers, used 1 barriers, 288 bytes smem, 480 bytes cmem[0]
+ptxas info    : Compile time = 22.653 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_fwdILi8ELi16EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_fwdILi8ELi16EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 55 registers, used 1 barriers, 160 bytes smem, 432 bytes cmem[0]
+ptxas info    : Compile time = 11.691 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_bwdILi64ELi16EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_bwdILi64ELi16EEEviiPKfS2_S2_S2_S2_S2_S2_S2_S2_PfS3_S3_S3_S3_S3_
+    128 bytes stack frame, 256 bytes spill stores, 128 bytes spill loads
+ptxas info    : Used 255 registers, used 1 barriers, 128 bytes cumulative stack size, 2304 bytes smem, 480 bytes cmem[0]
+ptxas info    : Compile time = 186.539 ms
+ptxas info    : Compiling entry function '_ZN3sow8wkv7_fwdILi64ELi16EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8wkv7_fwdILi64ELi16EEEviiPKfS2_S2_S2_S2_S2_PfS3_S3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 102 registers, used 1 barriers, 1280 bytes smem, 432 bytes cmem[0]
+ptxas info    : Compile time = 42.884 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3sow4kern5k_dotEPKfS2_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow4kern5k_dotEPKfS2_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 1 barriers, 1024 bytes smem, 384 bytes cmem[0]
+ptxas info    : Compile time = 4.115 ms
+ptxas info    : Compiling entry function '_ZN3sow4kern13k_sum_partialEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow4kern13k_sum_partialEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 1 barriers, 1024 bytes smem, 376 bytes cmem[0]
+ptxas info    : Compile time = 2.851 ms
+ptxas info    : Compiling entry function '_ZN3sow10k_sum_overEPKfPfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow10k_sum_overEPKfPfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 5.341 ms
+ptxas info    : Compiling entry function '_ZN3sow19k_sum_keep_trailingEPKfPflll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow19k_sum_keep_trailingEPKfPflll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 7.809 ms
+ptxas info    : Compiling entry function '_ZN3sow5k_addEfPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow5k_addEfPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 1.764 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_axpyEfPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_axpyEfPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.848 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_fillEPffl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_fillEPffl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers, 376 bytes cmem[0]
+ptxas info    : Compile time = 1.697 ms
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/ops.cu -o src/ops.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/model.cu -o src/model.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3sow7k_emb_bEPKfPKiPfi' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_emb_bEPKfPKiPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 14 registers, used 0 barriers, 380 bytes cmem[0]
+ptxas info    : Compile time = 3.188 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_emb_fEPKfPKiPfi' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_emb_fEPKfPKiPfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 14 registers, used 0 barriers, 380 bytes cmem[0]
+ptxas info    : Compile time = 2.283 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_ktr_bEPKfS1_S1_S1_PfS2_S2_i' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_ktr_bEPKfS1_S1_S1_PfS2_S2_i
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, used 0 barriers, 412 bytes cmem[0]
+ptxas info    : Compile time = 2.740 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_ktr_fEPKfS1_S1_Pfi' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_ktr_fEPKfS1_S1_Pfi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers, 388 bytes cmem[0]
+ptxas info    : Compile time = 1.941 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_rk_bEPKfS1_S1_S1_S1_S1_PfS2_S2_S2_ii' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_rk_bEPKfS1_S1_S1_S1_S1_PfS2_S2_S2_ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 1 barriers, 440 bytes cmem[0]
+ptxas info    : Compile time = 8.474 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_rk_fEPKfS1_S1_S1_PfS2_ii' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_rk_fEPKfS1_S1_S1_PfS2_ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 1 barriers, 408 bytes cmem[0]
+ptxas info    : Compile time = 6.783 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_ce_bEPKfS1_S1_S1_S1_PflS1_f' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_ce_bEPKfS1_S1_S1_S1_PflS1_f
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 0 barriers, 420 bytes cmem[0]
+ptxas info    : Compile time = 2.898 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_ce_fEPKfS1_PfS2_S2_S2_l' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_ce_fEPKfS1_PfS2_S2_S2_l
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, used 1 barriers, 2048 bytes smem, 408 bytes cmem[0]
+ptxas info    : Compile time = 11.818 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_l2n_bEPKfS1_S1_Pfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_l2n_bEPKfS1_S1_Pfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 37 registers, used 0 barriers, 400 bytes cmem[0]
+ptxas info    : Compile time = 24.078 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_l2n_fEPKfPfS2_ll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_l2n_fEPKfPfS2_ll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 37 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 30.195 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_ts_bEPKfS1_S1_PfS2_ll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_ts_bEPKfS1_S1_PfS2_ll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 0 barriers, 408 bytes cmem[0]
+ptxas info    : Compile time = 9.498 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_ts_fEPKfS1_Pfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_ts_fEPKfS1_Pfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 8.462 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_gn_bEPKfS1_S1_PfS2_S2_S2_S2_ll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_gn_bEPKfS1_S1_PfS2_S2_S2_S2_ll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 34 registers, used 1 barriers, 2048 bytes smem, 432 bytes cmem[0]
+ptxas info    : Compile time = 22.217 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_gn_fEPKfS1_S1_PfS2_S2_llf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_gn_fEPKfS1_S1_PfS2_S2_llf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 30 registers, used 1 barriers, 1024 bytes smem, 420 bytes cmem[0]
+ptxas info    : Compile time = 25.925 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_ln_bEPKfS1_S1_PfS2_S2_S2_S2_l' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_ln_bEPKfS1_S1_PfS2_S2_S2_S2_l
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 21 registers, used 1 barriers, 4096 bytes smem, 424 bytes cmem[0]
+ptxas info    : Compile time = 13.939 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_ln_fEPKfS1_S1_PfS2_S2_lf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_ln_fEPKfS1_S1_PfS2_S2_lf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 1 barriers, 2048 bytes smem, 412 bytes cmem[0]
+ptxas info    : Compile time = 18.237 ms
+ptxas info    : Compiling entry function '_ZN3sow14k_tern8_decodeEPKaPKfPfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow14k_tern8_decodeEPKaPKfPfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 2.313 ms
+ptxas info    : Compiling entry function '_ZN3sow14k_tern8_encodeEPKfPaPflil' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow14k_tern8_encodeEPKfPaPflil
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 19 registers, used 1 barriers, 1024 bytes smem, 400 bytes cmem[0], 8 bytes cmem[2]
+ptxas info    : Compile time = 15.410 ms
+ptxas info    : Compiling entry function '_ZN3sow13k_wtern_applyEPKfPflS1_il' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow13k_wtern_applyEPKfPflS1_il
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 28 registers, used 1 barriers, 1040 bytes smem, 400 bytes cmem[0]
+ptxas info    : Compile time = 26.629 ms
+ptxas info    : Compiling entry function '_ZN3sow11k_wtern_sumEPKfPfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow11k_wtern_sumEPKfPfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 1 barriers, 1024 bytes smem, 384 bytes cmem[0]
+ptxas info    : Compile time = 12.469 ms
+ptxas info    : Compiling entry function '_ZN3sow10k_actquantEPKfPfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow10k_actquantEPKfPfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 19 registers, used 1 barriers, 1024 bytes smem, 384 bytes cmem[0]
+ptxas info    : Compile time = 12.042 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_axpyvEPKfS1_Pfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_axpyvEPKfS1_Pfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 6.193 ms
+ptxas info    : Compiling entry function '_ZN3sow9k_bmulv_bEPKfS1_S1_Pfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow9k_bmulv_bEPKfS1_S1_Pfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 0 barriers, 400 bytes cmem[0]
+ptxas info    : Compile time = 6.240 ms
+ptxas info    : Compiling entry function '_ZN3sow9k_bmulv_fEPKfS1_Pfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow9k_bmulv_fEPKfS1_Pfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 6.828 ms
+ptxas info    : Compiling entry function '_ZN3sow9k_baddv_fEPKfS1_Pfll' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow9k_baddv_fEPKfS1_Pfll
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 20 registers, used 0 barriers, 392 bytes cmem[0]
+ptxas info    : Compile time = 6.379 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_mul_bEPKfS1_S1_PfS2_l' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_mul_bEPKfS1_S1_PfS2_l
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 0 barriers, 400 bytes cmem[0]
+ptxas info    : Compile time = 1.473 ms
+ptxas info    : Compiling entry function '_ZN3sow8k_scalefEPKfPflf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8k_scalefEPKfPflf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 380 bytes cmem[0]
+ptxas info    : Compile time = 1.177 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_mulfEPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_mulfEPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.211 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_subfEPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_subfEPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.338 ms
+ptxas info    : Compiling entry function '_ZN3sow6k_addfEPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow6k_addfEPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.241 ms
+ptxas info    : Compiling entry function '_ZN3sow9k_relu2_bEPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow9k_relu2_bEPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.296 ms
+ptxas info    : Compiling entry function '_ZN3sow9k_relu2_fEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow9k_relu2_fEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 376 bytes cmem[0]
+ptxas info    : Compile time = 1.158 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_spn_bEPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_spn_bEPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 15 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 4.450 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_spn_fEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_spn_fEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 376 bytes cmem[0]
+ptxas info    : Compile time = 1.487 ms
+ptxas info    : Compiling entry function '_ZN3sow8k_tanh_bEPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8k_tanh_bEPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.233 ms
+ptxas info    : Compiling entry function '_ZN3sow8k_tanh_fEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow8k_tanh_fEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 12 registers, used 0 barriers, 376 bytes cmem[0]
+ptxas info    : Compile time = 1.674 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_sig_bEPKfS1_Pfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_sig_bEPKfS1_Pfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.311 ms
+ptxas info    : Compiling entry function '_ZN3sow7k_sig_fEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_sig_fEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 15 registers, used 0 barriers, 376 bytes cmem[0]
+ptxas info    : Compile time = 4.254 ms
+ptxas info    : 0 bytes gmem
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/adamw.cu -o src/adamw.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3sow7k_adamwEPfPKfS0_S0_lffffffff' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow7k_adamwEPfPKfS0_S0_lffffffff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, used 0 barriers, 424 bytes cmem[0]
+ptxas info    : Compile time = 12.448 ms
+ptxas info    : Compiling entry function '_ZN3sow5k_gsqEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow5k_gsqEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 1 barriers, 1024 bytes smem, 376 bytes cmem[0]
+ptxas info    : Compile time = 13.129 ms
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/muon.cu -o src/muon.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/adafactor.cu -o src/adafactor.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f07k_applyEPfPKflff' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f07k_applyEPfPKflff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 2.423 ms
+ptxas info    : Compiling entry function '_ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f07k_axpy2EPfPKflff' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f07k_axpy2EPfPKflff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 384 bytes cmem[0]
+ptxas info    : Compile time = 1.542 ms
+ptxas info    : Compiling entry function '_ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f08k_layoutEPKfPfiiS2_fi' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f08k_layoutEPKfPfiiS2_fi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 28 registers, used 1 barriers, 4224 bytes smem, 392 bytes cmem[0]
+ptxas info    : Compile time = 19.769 ms
+ptxas info    : Compiling entry function '_ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f05k_momEPKfPfS3_S3_lfif' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f05k_momEPKfPfS3_S3_lfif
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 34 registers, used 1 barriers, 1024 bytes smem, 404 bytes cmem[0]
+ptxas info    : Compile time = 20.351 ms
+ptxas info    : Compiling entry function '_ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f06k_mgsqEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow39_GLOBAL__N__8d51f3c5_7_muon_cu_279a34f06k_mgsqEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 1 barriers, 1024 bytes smem, 376 bytes cmem[0]
+ptxas info    : Compile time = 13.304 ms
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c257k_afgsqEPKfPfl' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c257k_afgsqEPKfPfl
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 1 barriers, 1024 bytes smem, 376 bytes cmem[0]
+ptxas info    : Compile time = 12.961 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c258k_upd_nfEPfPKfS3_lffffS3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c258k_upd_nfEPfPKfS3_lffffS3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 0 barriers, 408 bytes cmem[0]
+ptxas info    : Compile time = 14.683 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c257k_upd_fEPfPKfS3_S3_lfffS3_' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c257k_upd_fEPfPKfS3_S3_lfffS3_
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 0 barriers, 416 bytes cmem[0]
+ptxas info    : Compile time = 2.896 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2512k_clip_scaleEPKfPflf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2512k_clip_scaleEPKfPflf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 25 registers, used 0 barriers, 380 bytes cmem[0]
+ptxas info    : Compile time = 13.454 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2511k_sq_rms_nfEPfPKfS1_lfffff' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2511k_sq_rms_nfEPfPKfS1_lfffff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 34 registers, used 1 barriers, 1024 bytes smem, 404 bytes cmem[0]
+ptxas info    : Compile time = 14.152 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c257k_rms_fEPKfS2_S2_Pflf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c257k_rms_fEPKfS2_S2_Pflf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 16 registers, used 1 barriers, 1024 bytes smem, 396 bytes cmem[0]
+ptxas info    : Compile time = 3.587 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2511k_col_blendEPfPKfS1_lllffff' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2511k_col_blendEPfPKfS1_lllffff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 24 registers, used 0 barriers, 416 bytes cmem[0]
+ptxas info    : Compile time = 4.920 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c258k_make_aEPKfS2_Pflf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c258k_make_aEPKfS2_Pflf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 15 registers, used 0 barriers, 388 bytes cmem[0]
+ptxas info    : Compile time = 8.796 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c256k_sum1EPKflPf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c256k_sum1EPKflPf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 10 registers, used 1 barriers, 1024 bytes smem, 376 bytes cmem[0]
+ptxas info    : Compile time = 3.034 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2511k_blend_rowEPfPKflfff' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2511k_blend_rowEPfPKflfff
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 388 bytes cmem[0]
+ptxas info    : Compile time = 1.232 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2510k_col_partEPKfPflllf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2510k_col_partEPKfPflllf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 36 registers, used 0 barriers, 396 bytes cmem[0]
+ptxas info    : Compile time = 9.833 ms
+ptxas info    : Compiling entry function '_ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2510k_row_meanEPKfPflf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow45_GLOBAL__N__e2ed120d_12_adafactor_cu_6a620c2510k_row_meanEPKfPflf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 14 registers, used 1 barriers, 1024 bytes smem, 380 bytes cmem[0]
+ptxas info    : Compile time = 9.093 ms
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/ddp.cu -o src/ddp.o
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN3sow3ddp10k_gadd_avgEPfPKflf' for 'sm_75'
+ptxas info    : Function properties for _ZN3sow3ddp10k_gadd_avgEPfPKflf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 8 registers, used 0 barriers, 380 bytes cmem[0]
+ptxas info    : Compile time = 2.380 ms
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/data.cu -o src/data.o
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc -c src/vocab.cu -o src/vocab.o
+ptxas info    : 0 bytes gmem
+ptxas info    : 0 bytes gmem
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+ptxas info    : 0 bytes gmem
+ptxas info    : 0 bytes gmem
+[13:57:02] $ make SM=75 -j2 vocab_check
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc src/vocab.cu tests/vocab_check.cu -o build/vocab_check -L/usr/local/cuda/lib64
+ptxas info    : 0 bytes gmem
+ptxas info    : 0 bytes gmem
+[13:57:09] $ cuobjdump -lelf build/sow_train
+ELF file    1: sow_train.1.sm_75.cubin
+ELF file    2: sow_train.2.sm_75.cubin
+ELF file    3: sow_train.3.sm_75.cubin
+ELF file    4: sow_train.4.sm_75.cubin
+ELF file    5: sow_train.5.sm_75.cubin
+ELF file    6: sow_train.6.sm_75.cubin
+ELF file    7: sow_train.7.sm_75.cubin
+ELF file    8: sow_train.8.sm_75.cubin
+ELF file    9: sow_train.9.sm_75.cubin
+ELF file   10: sow_train.10.sm_75.cubin
+ELF file   11: sow_train.11.sm_75.cubin
+ELF file   12: sow_train.12.sm_75.cubin
+[build] SASS arches present: ['sm_75']
+
+########## 2. VRAM budget the engine is asking for ##########
+[13:57:09] $ ./build/sow_train plan=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin ctx_len=1024 micro_bsz=2 grad_ckpt=1
+
+=== sow-math 2.2 — plan (host only: nothing below allocated a device buffer) ===
+model      : L=12  D=768  heads=12  head_size=64  V=65536  ffn=3072  ctx=1024  chunk=16  bitnet=1  grad_ckpt=1
+           : world=1  micro_bsz=2  accum=1  ce_chunk=512  opt=adamw
+params     : 191084544  (~0.19 B)  matrices Muon takes: 84934656 (44.4%)
+peak/rank  : weight+grad+state     2.85   [4.00 + 4.00 + 8.00 B/param, weight in 1 shard(s)]
+             block live            0.53   (alpha=77.7 + L*gamma+resident=12) x u=0.0059 GiB
+             Weff (all 6 mats)     0.03   fp32, materialised per call by ternary_linear
+             CE 3 x [chunk,V]      0.38   chunk=512 V=65536
+             s_ chunk states       0.01   T/chunk=64 x H x N x N
+             TOTAL                 3.79 GiB/rank
+Path to 4-7B on 2xT4, in order of impact:
+  [built]   gradient checkpointing (grad_ckpt=1)  => activations O(L)->O(1): -46..-59% peak, -22% kt/s
+  [built]   caching allocator (split+coalesce)    => reserved tracks live: 11.5 GB -> 5.1 GB at 2048 tok
+  [built]   accum=N micro-batches per step        => global batch costs no VRAM (3.87 -> 3.95 kt/s)
+  [built]   world=2 data parallel + ZeRO-1        => 2 ranks over /dev/shm (no NCCL, no P2P),
+            half the Adam state per card (16 -> 12 B/param): -0.71 GB/rank measured on 2xT4.
+            Speed, measured against the FLOOR THAT MATCHES: one rank at the same per-rank
+            shape is 2.07 kt/s, two ranks are 3.84 => 1.85x, 93 % of ideal, and the price of
+            coordinating is 213,7 ms of a 3.176,9 ms step (runs/kaggle-overlap-t4.log, `w1`).
+            The older "2.09 vs 2.23" (runs/kaggle-dp1-t4x2.log) compared two different shapes.
+  [built]   opt=muon (Muon on the matrices)       => 8 B -> 4 B of state on the matrix part,
+            at 15 fp32 GEMMs per matrix per step. Newton-Schulz once per matrix, on the rank
+            that owns it; measured in README.md.
+  [built]   opt=adafactor (P3 item 3)             => the matrices' 4 B/param buffer becomes
+            (rows+cols) fp32 = 0,0031 B/param over the whole parameter vector, so ~25,4 GiB/rank
+            less state at 13B and no extra rung needed under the ladder's `s` term. It replaces
+            AdamW on the non-matrices too, not only Muon: one optimizer for every leaf is what
+            the published number prices, and scripts/memmodel.py's adafactor_bytes() is the same
+            arithmetic. What it gives up is the orthogonalisation — adafactor.h records why
+            that is the right trade at 191 M tokens and why 2.0's blend could not be ported.
+  [built]   resume carries the data position      => Dataset::advance() walks the sampler
+            step0*accum windows forward, so two sessions in a row eat two disjoint halves
+            of the corpus instead of replaying the first one's windows.
+  [built]   corpus ids checked against V          => Dataset::open() reads the first 1 M
+            tokens plus 128 probes spread over the rest, and refuses the file when an
+            id >= vocab_size. The probe count is capped on purpose: each probe past the
+            head is a random 4 KB page, ~275 ms cold on the Kaggle mount, and a fixed
+            stride would bill ~140 of them to this corpus. Under data_warm=1 the pages
+            are already resident, so the check costs what a prefault pass costs: nothing
+            extra. The embedding reads AND scatter-writes by id, so an out-of-range id
+            tramples whichever tensor lives past the table: a huge gradient on an
+            unrelated parameter and a session that does not reproduce itself, with
+            nothing printed anywhere.
+            The map is ported: vocab_map=<2.1 .npz>|auto renumbers the ids in the sampler
+            itself, so a `compact` corpus (65536 -> 221) trains at V=221 — 90.760.704 params,
+            the number 2.1's RUNS.md cites — instead of needing a vocab above 41693. The reader
+            is in-tree (ZIP + DEFLATE + .npy, no zlib: Kaggle's image has no `-lz` symlink),
+            and every checkpoint writes <ckpt>.vmap with the map's mode, sha1 and counts, so a
+            resume onto a different map exits 2 instead of quietly retraining a shuffled table.
+  [built]   overlap=1 bucketed exchange            => staging copies on a second stream, a
+            ring of `ring` positions per rank and publish/consume counters in place of the
+            window barriers. reduce_grads() returns once the last window is ENQUEUED,
+            so a block's gradients ship while backward walks the block under it (needs
+            grad_ckpt=1 for the release points; win_mb= sizes a window).
+            Measured at L4/D256/V4096 accum=2 on ONE shared card (the worst case, because a
+            copy competes with the compute it is meant to hide): exchange+norm host time
+            45,4 -> 29,3 ms and the step 77,1 -> 67,2 ms, 11 windows x 1 MB each. Losses
+            identical to overlap=0 and to the pre-pipeline binary.
+            Measured on 2xT4 (runs/kaggle-overlap-t4.log, 6144 tok/rank-step, 40 steps/arm):
+            +1,9 % kt/s (3,77 -> 3,84). The schedule changed, the budget did not — STAGE_ELEMS
+            is 32 MB split across ranks AND ring slots, so a deeper ring only shrinks the
+            window: early fraction ~= ring/(ring*23) = 1/23 for every ring.
+            Both arms have now run on two REAL cards (runs/kaggle-dpres-t4.log, 191 M params,
+            corpus attached, 40 steps/arm, kt/s at step 40): overlap=0 4,01 | ring=2 4,07
+            (+1,5 %) | ring=8 4,18 (+4,2 %) | ring=23 win_mb=16 4,15 (+3,5 %). The budget arm
+            behaves exactly as the dev box said it would — 23 of 23 windows leave early on
+            BOTH ranks and rank 0's counter wait falls 345,6 -> 128,3 ms/step — and that is
+            worth nothing more end-to-end than the free ring=8, because the wait it takes off
+            rank 0 is the wait rank 1 is now holding (368,3 ms). A step is coupled: overlap
+            changes WHO waits, not the total. Defaults moved to overlap=auto (on under
+            world>1 + grad_ckpt=1) and ring=8, the arm that paid without buying pinned bytes.
+  [missing] gather-side overlap                    => the other half of the bytes cannot be
+            hidden this way: the weights it carries are the ones the NEXT step's forward
+            reads, so there is no compute left to ride along with. Only fewer waits (bigger
+            windows, or a rank that steps while the other still copies) can shorten it.
+  [built]   data_warm=1|2 corpus pre-read            => the biggest line in that table was
+            not the exchange but `data`: 255-790 ms/step with host==gpu, the card idle
+            while the host takes page faults on the dataset mount. warm=1 touches every
+            page once sequentially, warm=2 keeps the corpus in RAM. Measured on 2xT4
+            (runs/kaggle-datawarm-t4.log): the mount reads 277 MB at 1,9 MB/s = 139 s of
+            prefault, and it buys back 1,45 s/step -> 2,99 to 4,2 kt/s at accum=3.
+  [built]   pin_h2d=1 pinned H2D staging             => ids and CE targets used to cross by
+            a blocking cudaMemcpy from pageable memory — a rendezvous, not a copy: the call
+            returns once the DMA has run, and the DMA waits for everything queued ahead of
+            it. On the 3060 at the deployed shape that put the tail of micro-batch a-1's
+            backward inside `data`: 197.8 -> 0.6 ms host per step, and the step did NOT
+            shorten (1556.6 -> 1565.2 ms) because the wait only moved to the next blocking
+            sync, the loss readback (`fwd` host 386 -> 586 against `fwd` gpu 386 -> 388).
+            A saturated card has nothing to win — and the T4 pair is saturated too: leg 5f
+            ran both paths in one session on the same two cards (runs/kaggle-h2dpin-t4.log),
+            `data` 320,7/0,2 -> 0,4/0,1 host/gpu while `fwd` host 634,9 -> 955,2 against
+            `fwd` gpu 634,8 -> 634,0; the step went 2850,7 -> 2869,8 ms (+0,7 %), 4,33 ->
+            4,20 kt/s. The 1075 ms of GPU per 2668 ms step that made the other reading look
+            true was the OLD gpu column: one event pair per phase, so at accum=3 only the
+            last micro-batch window survived. With a pair per bracketing, both logs' gpu
+            columns sum to 100 % of the step. pin_h2d relabels columns, it does not cut time.
+  [built]   opt=muon at world=2                    => no matrix is ever split: the cut moves
+            to the nearest element outside every one of them. That is a CORRECTNESS rule,
+            not a balance rule — at this shape the whole midpoint falls outside every matrix
+            (emb+head are the tail of the checkpoint order and Muon does not take them), so
+            the plain cut leaves rank 0 ALL the Newton-Schulz: 72 of 72, apply 577.5 ms GPU
+            vs 10.8 ms on rank 1 (2xT4 at this shape; 312/17 ms on the 3060). zero_cut=ns
+            moves the cut to the matrix boundary that balances that ARITHMETIC (~min^2*max)
+            instead of the bytes: it splits apply 280.3/274.8 and buys +8.7 % kt/s. The price
+            is bytes -- one rank then pushes the LARGER half each phase (556 vs 364 MB) --
+            and that price did not land as time: reduce+gather host over both ranks FELL
+            23 %, because at ring=1 those two columns measure WAITING, not copying.
+            runs/kaggle-muon-dp-t4.log has the five arms on one card pair.
+            The LONG run says the cut is not only fast: 8800 steps at world=2 zero_cut=ns =
+            108.1M tokens in 7.96 h on 2xT4 scores 116/500 --bitnet, 116/118 inside the +-
+            999 band, where 2.1 needed 145.5M tokens for 118/500 and this engine's own AdamW
+            run had 12/500 at 54.1M. Two variables moved together (opt AND global batch), so
+            that is a different recipe, not an A/B — and its cosine was cut at 75 % of its
+            travel because exit_tokens still says 144953856: the LR tail was hot at 1.42e-04.
+            That silence is what the [lr] line at startup now refuses to repeat, and the
+            harness derives the horizon from train_steps (scripts/kaggle_push.py).
+            runs/kaggle-muon-qual-t4.log.
+  [built]   int8 ternary master (P3 item 1)       => 4 B -> 1 B/param on the six backbone
+            matrices per block (+ one fp32 row scale per row = 9*L*C floats), with the ternary
+            projection still at forward time. Quantised/streamed GRADIENTS are 2b-ii.
+  [missing] fp32 AdamW CPU-offload per rank       => drops 8 B/param from VRAM
+            See README.md for the full budget arithmetic.
+============================
+
+########## 2b. recurrence kernel: spill + occupancy on this card ##########
+[13:57:13] $ ./build/sow_train plan=1 occ=1 n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin ctx_len=1024 micro_bsz=2 grad_ckpt=1
+[occ] Tesla T4 (cc 7.5): 40 SM, 1024 thread/SM, 16 block/SM, 65536 reg/SM, 65536 B smem/SM
+[occ] wkv7_fwd<64,16> blk=64: 102 reg/thread, 0 B local/thread, 1280 B smem/block -> 8 block/SM
+[occ] wkv7_bwd<64,16> blk=64: 255 reg/thread, 128 B local/thread, 2304 B smem/block -> 4 block/SM
+[occ] fwd: shape này grid(12,2)=24 block -> 0.60 block/SM, 320 block/wave (1 wave);  13B grid(74,1)=74 block -> 1.85 block/SM (đủ một wave, card không đói)
+[occ] bwd: shape này grid(12,2)=24 block -> 0.60 block/SM, 160 block/wave (1 wave);  13B grid(74,1)=74 block -> 1.85 block/SM (đủ một wave, card không đói)
+
+########## 3x. full gate suite ON T4 (make test) ##########
+[13:57:13] $ make SM=75 -j2 PTXASV=1 test
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o tests/gradcheck.cu -o build/gradcheck -lcublas -lcudart -L/usr/local/cuda/lib64
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc src/core.o src/wkv7.o src/ops.o src/model.o src/adamw.o src/muon.o src/adafactor.o src/ddp.o src/data.o src/vocab.o src/train.cu -o build/sow_train -lcublas -lcudart -L/usr/local/cuda/lib64
+ptxas info    : 0 bytes gmem
+ptxas info    : 0 bytes gmem
+nvcc -O3 -std=c++17 -Xcompiler -Wall -Xptxas -v -gencode arch=compute_75,code=sm_75 -Isrc src/vocab.cu tests/vocab_check.cu -o build/vocab_check -L/usr/local/cuda/lib64
+ptxas info    : 0 bytes gmem
+ptxas info    : 0 bytes gmem
+./build/gradcheck
+[gemm] tA=0 tB=0 maxerr=2.38e-07 ok
+[gemm] tA=0 tB=1 maxerr=1.19e-07 ok
+[gemm] tA=1 tB=0 maxerr=2.38e-07 ok
+[gemm] tA=1 tB=1 maxerr=2.38e-07 ok
+[gc] add            maxrel=8.339e-04  bad=0   ok
+[gc] mul            maxrel=4.892e-03  bad=0   ok
+[gc] add_vec        maxrel=4.163e-03  bad=0   ok
+[gc] mul_vec        maxrel=1.782e-02  bad=0   ok
+[gc] sigmoid        maxrel=1.554e-02  bad=0   ok
+[gc] tanh           maxrel=2.107e-03  bad=0   ok
+[gc] softplus-0.5   maxrel=3.916e-02  bad=0   ok
+[gc] relu^2         maxrel=9.077e-04  bad=0   ok
+[gc] matmul         maxrel=9.830e-03  bad=0   ok
+[gc] lora-chain     maxrel=4.478e-03  bad=0   ok
+[gc] linear         maxrel=3.590e-03  bad=0   ok
+[gc] layernorm      maxrel=1.114e-01  bad=0   ok
+[gc] groupnorm      maxrel=2.481e-02  bad=0   ok
+[gc] time_shift     maxrel=1.445e-02  bad=0   ok
+[gc] l2norm_head    maxrel=1.306e-02  bad=0   ok
+[gc] recurrence     maxrel=4.274e-01  bad=0   ok
+[ternary-fwd] maxerr=7.36e-08 ok
+[ternary-bwd] dW rel=7.17e-07 dx rel=6.04e-07 ok
+[tern8] idem codes_diff=0 scale_drift=0.0e+00 | fwd rel=3.59e-05 | flip 0.68% of levels (scale 1.587e-02 -> 1.587e-02, ratio 1.00006) -- the quality price of item 1 ok
+[tern8-drift] update = 0.1984 code/element mean (130 absmax pinned) | round-to-nearest lands 0.0% of it (0 codes moved), dither lands 99.9% (3249 codes moved, mean 0.1983 codes) | row scale untouched 0.0e+00 ok
+[gstream-rows] sr=0: 0 covered codes differ from the whole-matrix encode, 0 uncovered rows/codes or scales moved -- ok
+[gstream-rows] sr=1: 0 covered codes differ from the whole-matrix encode, 0 uncovered rows/codes or scales moved -- ok
+[gstream-decode] 0 values differ between decode_rows and the rows of decode(): ok
+[gstream-gemm] single-slice bit-diffs vs full GEMM: 0 (must be 0); CR=7 x 14 slices past atol+rtol: 0 (worst 0.00 x the bound at element -1) ok
+[gstream-bwd] streamed slices vs the materialised dW over the same seed: 0 past atol+rtol (worst 0.00 x the bound at element -1) ok
+[adaf-init  ] 72 items, 14 factored, 873472 B of state on this rank, t=0: 0 that do not line up with their leaf -- ok
+[adaf-rule ] 8 steps x 72 items against the double mirror, clip=1: worst weight 0.02 x the bound (@ blocks.1.att.x_a), worst factor 0.02 x (@ blocks.1.att.value.weight) -- ok
+[adaf-noclip] the same 8 steps with adaf_clip=0, where nothing renormalises u: worst weight 0.02 x the bound (@ blocks.1.att.ln_x.weight), worst factor 0.02 x -- ok
+[adaf-t1    ] step 1 factored: moves 1.52e+03 against decay-alone 3.09e+00 (ratio 491.2); full-size 1.84e+02 vs 0.00e+00 (ratio 184444370396382371820080981868544.0) -- ok
+[adaf-shape ] 14 factored (rows+cols), 58 full-size, 128 on BOTH dims: 0 disagreements with adaf_factored | state 873472 B vs hand 873472 B -- ok
+[adaf-128   ] 6 rectangles + 1 vector at the ADAF_MIN_FACTOR_DIM boundary: 0 wrong -- ok
+[adaf-group ] 72/72 items carry AdamW's own (lr_scale, wd); Takes::NONE leaves AdamW with 0 of 2107904 elems -- ok
+[adaf-lr0   ] apply(0) over 72 items: 0 tensors of master/nu_r/nu_c changed a byte, t 8 -> 9 (the step counter ages, the state does not) -- ok
+[int8] 12 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 1572864 params, weights 0.01 -> 0.00 GiB/rank (-0.00)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[adaf-int8  ] 12 int8 leaves, 12 factored and undecayed | g=0: 0 codes and 0 row scales differ from their own quantisation | g=10 at lr=4e-3: 0.996 of 1572864 codes moved -- ok
+[adaf-det   ] two fresh runs, same seed and same gradients, 3 steps: 0 masters and 0 factor vectors that are not byte-identical -- ok
+
+==== ALL GREEN (0 failing checks) ====
+python3 tests/ckpt_equiv.py
+[ckpt] grad norms over 138 params, worst rel 1.749e-04, dropped-to-zero 0, failing 0
+[ckpt] 6 steps, worst rel loss 0.000e+00 gnorm 0.000e+00
+==== CKPT PASS ====
+python3 tests/ckpt_peak.py
+python3: can't open file '/kaggle/working/sow22/tests/ckpt_peak.py': [Errno 2] No such file or directory
+make: *** [Makefile:49: test] Error 2
+
+########## 3. unit gate ON T4 (finite difference, per kernel) ##########
+[13:57:35] $ ./build/gradcheck
+[gemm] tA=0 tB=0 maxerr=2.38e-07 ok
+[gemm] tA=0 tB=1 maxerr=1.19e-07 ok
+[gemm] tA=1 tB=0 maxerr=2.38e-07 ok
+[gemm] tA=1 tB=1 maxerr=2.38e-07 ok
+[gc] add            maxrel=8.339e-04  bad=0   ok
+[gc] mul            maxrel=4.892e-03  bad=0   ok
+[gc] add_vec        maxrel=4.163e-03  bad=0   ok
+[gc] mul_vec        maxrel=1.782e-02  bad=0   ok
+[gc] sigmoid        maxrel=1.554e-02  bad=0   ok
+[gc] tanh           maxrel=2.107e-03  bad=0   ok
+[gc] softplus-0.5   maxrel=3.916e-02  bad=0   ok
+[gc] relu^2         maxrel=9.077e-04  bad=0   ok
+[gc] matmul         maxrel=9.830e-03  bad=0   ok
+[gc] lora-chain     maxrel=4.478e-03  bad=0   ok
+[gc] linear         maxrel=3.590e-03  bad=0   ok
+[gc] layernorm      maxrel=1.114e-01  bad=0   ok
+[gc] groupnorm      maxrel=2.481e-02  bad=0   ok
+[gc] time_shift     maxrel=1.445e-02  bad=0   ok
+[gc] l2norm_head    maxrel=1.306e-02  bad=0   ok
+[gc] recurrence     maxrel=4.274e-01  bad=0   ok
+[ternary-fwd] maxerr=7.36e-08 ok
+[ternary-bwd] dW rel=7.17e-07 dx rel=6.04e-07 ok
+[tern8] idem codes_diff=0 scale_drift=0.0e+00 | fwd rel=3.59e-05 | flip 0.68% of levels (scale 1.587e-02 -> 1.587e-02, ratio 1.00006) -- the quality price of item 1 ok
+[tern8-drift] update = 0.1984 code/element mean (130 absmax pinned) | round-to-nearest lands 0.0% of it (0 codes moved), dither lands 99.9% (3249 codes moved, mean 0.1983 codes) | row scale untouched 0.0e+00 ok
+[gstream-rows] sr=0: 0 covered codes differ from the whole-matrix encode, 0 uncovered rows/codes or scales moved -- ok
+[gstream-rows] sr=1: 0 covered codes differ from the whole-matrix encode, 0 uncovered rows/codes or scales moved -- ok
+[gstream-decode] 0 values differ between decode_rows and the rows of decode(): ok
+[gstream-gemm] single-slice bit-diffs vs full GEMM: 0 (must be 0); CR=7 x 14 slices past atol+rtol: 0 (worst 0.00 x the bound at element -1) ok
+[gstream-bwd] streamed slices vs the materialised dW over the same seed: 0 past atol+rtol (worst 0.00 x the bound at element -1) ok
+[adaf-init  ] 72 items, 14 factored, 873472 B of state on this rank, t=0: 0 that do not line up with their leaf -- ok
+[adaf-rule ] 8 steps x 72 items against the double mirror, clip=1: worst weight 0.02 x the bound (@ blocks.1.att.x_a), worst factor 0.02 x (@ blocks.1.att.value.weight) -- ok
+[adaf-noclip] the same 8 steps with adaf_clip=0, where nothing renormalises u: worst weight 0.02 x the bound (@ blocks.1.att.ln_x.weight), worst factor 0.02 x -- ok
+[adaf-t1    ] step 1 factored: moves 1.52e+03 against decay-alone 3.09e+00 (ratio 491.2); full-size 1.84e+02 vs 0.00e+00 (ratio 184444370396382371820080981868544.0) -- ok
+[adaf-shape ] 14 factored (rows+cols), 58 full-size, 128 on BOTH dims: 0 disagreements with adaf_factored | state 873472 B vs hand 873472 B -- ok
+[adaf-128   ] 6 rectangles + 1 vector at the ADAF_MIN_FACTOR_DIM boundary: 0 wrong -- ok
+[adaf-group ] 72/72 items carry AdamW's own (lr_scale, wd); Takes::NONE leaves AdamW with 0 of 2107904 elems -- ok
+[adaf-lr0   ] apply(0) over 72 items: 0 tensors of master/nu_r/nu_c changed a byte, t 8 -> 9 (the step counter ages, the state does not) -- ok
+[int8] 12 ma tran -> int8 master (codes 1 B/param + 1 scale fp32/hang): 1572864 params, weights 0.01 -> 0.00 GiB/rank (-0.00)
+[int8] re-encode trong optimizer: dither theo vị trí (mọi update tích luỹ được, encode vẫn là projection)
+[adaf-int8  ] 12 int8 leaves, 12 factored and undecayed | g=0: 0 codes and 0 row scales differ from their own quantisation | g=10 at lr=4e-3: 0.996 of 1572864 codes moved -- ok
+[adaf-det   ] two fresh runs, same seed and same gradients, 3 steps: 0 masters and 0 factor vectors that are not byte-identical -- ok
+
+==== ALL GREEN (0 failing checks) ====
+
+########## 3b. checkpoint/resume equivalence gate ON T4 ##########
+[13:57:36] $ python3 tests/ckpt_equiv.py
+[ckpt] grad norms over 138 params, worst rel 1.052e-03, dropped-to-zero 0, failing 0
+[ckpt] 6 steps, worst rel loss 0.000e+00 gnorm 3.087e-06
+==== CKPT PASS ====
+
+########## 3c. vocab_map gate ON T4 (reader, remap, resume guard) ##########
+[13:57:43] $ SOW_CORPUS=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin SOW_VMAP=/kaggle/working/sow22/data_pkg/vocab_map.npz python3 tests/vocab_map.py
+[parse] the in-tree reader, entry by entry, against numpy
+  [map:deployed:load] ok
+  [map:deployed] ok — compact V=221 fwd_hash=1f06d0c9df811083
+  [map:incompressible:load] ok
+  [map:incompressible] ok — compact V=65536 fwd_hash=1e9779bc7c1fff3f
+  [map:stored:load] ok
+  [map:stored] ok — compact V=65536 fwd_hash=1e9779bc7c1fff3f
+  [map:long-match:load] ok
+  [map:long-match] ok — compact V=221 fwd_hash=3efea5ec990bfe03
+  [map:prefix:load] ok
+  [map:prefix] ok — prefix V=1024 fwd_hash=14650fb0739d0383
+  [map:corrupt] ok — [vocab] /kaggle/working/sow22/out_vocab/m_corrupt.npz/fwd: entry 'fwd.npy' fails its CRC-32 (4d300a3
+[remap] the ids the engine feeds the model, against a corpus numpy renumbered itself
+  [remap:runs] ok
+  [remap:x] ok — 1024 ids, byte-identical
+  [remap:y] ok — 1024 targets, byte-identical
+  [remap:grads] ok — worst rel diff 9.15e-08 over 72 params
+      loss (reported, not judged): mapped 5.524301 and again 5.524301 — same path 4.7e-07; pre-remapped 5.524301 — cross path 4.7e-07
+  [remap:second-mapped-run] ok — the noise figure above is measured, so the run has to work
+[scan] the map lets a corpus through that the unmapped engine refuses — and only that
+  [scan:unmapped-refuses] ok — the refusal has to name the largest id it saw
+  [scan:mapped-accepts] ok — the same file under the map must not be refused
+[auto] vocab_map=auto looks next to the corpus, in exactly one place
+  [auto:finds] ok — found, V=221
+  [auto:names-the-place] ok — a missed map must say where it looked, not just that it looked
+[guard] resume identity: the cases that must exit 2 before the first step
+  [guard:setup] ok
+  [guard:same-map-passes] ok — sha1 3d817e1edcb3
+  [guard:different-map-fatal] ok — the pair cfg8 cannot tell apart must still be refused
+  [guard:no-record-fatal] ok — an unknown map identity is not a pass
+  [guard:record-without-map] ok — V matches, so only the record can catch this one
+  [guard:corrupt-map-fatal] ok — which check catches it depends on which byte flipped; what matters is that the run stops — [vocab] /kaggle/working/sow22/out_vocab/m_corrupt.npz/fwd: entry 'fwd.npy' fails
+  [guard:wrong-corpus-fatal] ok — 145.479.034 tokens is the fact being checked, not the file name
+  [guard:vocab-conflict] ok — an explicit V the map contradicts stops the run instead of being overruled quietly
+  [guard:missing-path-fatal] ok — an explicit path is not optional
+  [guard:none-means-none] ok — vocab_map=none applies no map and leaves V exactly as the caller gave it
+[v221] the deployed shape: 90.760.704 params and ten real steps over the real corpus
+  [v221:runs] ok
+  [v221:params] ok — [build] L=12 D=768 V=221 ... 90760704 params (90.76 M) [diag s1] top grad norms (of 399 params):
+  [v221:no-nan] ok — 1 diag lines, worst nan count 0
+  [v221:learns] ok — 5.4371 -> 1.8061 over 10 steps (ln 221 = 5.3982)
+  [v221:grads-sane] ok — worst family ffn.value.weight: max/median 1.19 over the top-14 (emb.weight holds 99.7% of the total gnorm at step 1, which is what an embedding of a 220-token corpus does)
+  [v221:record-saved] ok — the record beside the checkpoint is what the resume guard reads
+
+vocab_map: 36 checks, 0 failed — PASS
+
+########## 3d. data-parallel equivalence gate ON T4 (world=2 vs world=1) ##########
+[13:58:07] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=1 out_dir=/kaggle/working/sow22/dp_ref
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 64 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  1.76 kt/s  vram 0.29 GB  graph 0.01 GB (peak 0.02)  buf 492 hit 492
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ref/sow-final.pt + /kaggle/working/sow22/dp_ref/sow-final.pt.dsam
+[13:58:08] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=1 out_dir=/kaggle/working/sow22/dp_ref2
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 64 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref2/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  1.80 kt/s  vram 0.29 GB  graph 0.01 GB (peak 0.02)  buf 492 hit 492
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ref2/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ref2/sow-final.pt + /kaggle/working/sow22/dp_ref2/sow-final.pt.dsam
+[13:58:08] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2  out_dir=/kaggle/working/sow22/dp_2rank
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-599: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-599: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 371712 fp32 window = 2.8 MB pinned, 1 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 128 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rank/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rank/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.58 kt/s  vram 0.32 GB  graph 0.01 GB (peak 0.01)  buf 495 hit 495  xchg 1+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rank/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rank/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_2rank/sow-final.pt + /kaggle/working/sow22/dp_2rank/sow-final.pt.dsam.r0
+[13:58:09] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2  out_dir=/kaggle/working/sow22/dp_2rankb
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-606: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-606: 2.8 MB pinned staging (371712-element window x 1 iters x 1 ring), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 371712 fp32 window = 2.8 MB pinned, 1 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 128 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rankb/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rankb/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.40 kt/s  vram 0.32 GB  graph 0.01 GB (peak 0.01)  buf 495 hit 495  xchg 1+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_2rankb/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_2rankb/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_2rankb/sow-final.pt + /kaggle/working/sow22/dp_2rankb/sow-final.pt.dsam.r0
+[13:58:10] $ python3 scripts/dpcheck.py /kaggle/working/sow22/dp_ref /kaggle/working/sow22/dp_2rank --noise /kaggle/working/sow22/dp_ref2 --dp2 /kaggle/working/sow22/dp_2rankb
+[ok  ] grads   (flat, post-reduce): n=742,656  max|d|=1.192e-07  max rel=3.684e-03  mean|d|=5.081e-12  (run-to-run floor 2.086e-07, element-wise limit 4x)
+[ok  ] weights (flat, after steps): n=742,656  max|d|=9.095e-13  max rel=1.516e-07  mean|d|=5.695e-17  (run-to-run floor 1.364e-12, element-wise limit 4x)
+
+world=2 matches world=1
+[13:58:10] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2 overlap=1 win_mb=1 ring=4 out_dir=/kaggle/working/sow22/dp_ovl
+[dp] overlap=1 WITHOUT grad_ckpt=1: no per-block release point, so the exchange runs the pipelined protocol but overlaps nothing. Set grad_ckpt=1 to actually hide it.
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-618: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-618: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 4 ring x 262144 fp32 window = 8.0 MB pinned, 2 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 128 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovl/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovl/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.25 kt/s  vram 0.32 GB  graph 0.01 GB (peak 0.01)  buf 495 hit 495  xchg 1+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovl/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovl/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ovl/sow-final.pt + /kaggle/working/sow22/dp_ovl/sow-final.pt.dsam.r0
+[13:58:11] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 world=2 overlap=1 win_mb=1 ring=4 out_dir=/kaggle/working/sow22/dp_ovlb
+[dp] overlap=1 WITHOUT grad_ckpt=1: no per-block release point, so the exchange runs the pipelined protocol but overlaps nothing. Set grad_ckpt=1 to actually hide it.
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] rank 0/2 on /sow22-625: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [0,371328) peer [371328,742656), 63+10 pieces
+[ddp] rank 1/2 on /sow22-625: 8.0 MB pinned staging (262144-element window x 2 iters x 4 ring, copy stream), own [371328,742656) peer [0,371328), 10+63 pieces
+[dp] overlap=1, copy stream + publish/consume counters: 4 ring x 262144 fp32 window = 8.0 MB pinned, 2 window steps per phase, 1 MB cross per rank per phase
+[dp] ZeRO-1: each rank keeps Adam state for 371328 of 742656 params (0.00 GB/rank instead of 0.01 GB)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 128 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovlb/dp_g_r1.bin: 371328 grad elements (own range 371328), 0 without a grad
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovlb/dp_g_r0.bin: 371328 grad elements (own range 371328), 0 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.08 kt/s  vram 0.35 GB  graph 0.01 GB (peak 0.01)  buf 495 hit 495  xchg 1+0 ms reduce+gather
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_ovlb/dp_w_r1.bin: 371328 weight elements
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_ovlb/dp_w_r0.bin: 371328 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_ovlb/sow-final.pt + /kaggle/working/sow22/dp_ovlb/sow-final.pt.dsam.r0
+[13:58:12] $ python3 scripts/dpcheck.py /kaggle/working/sow22/dp_ref /kaggle/working/sow22/dp_ovl --noise /kaggle/working/sow22/dp_ref2 --dp2 /kaggle/working/sow22/dp_ovlb
+[ok  ] grads   (flat, post-reduce): n=742,656  max|d|=1.490e-07  max rel=7.613e-03  mean|d|=6.118e-12  (run-to-run floor 2.384e-07, element-wise limit 4x)
+[ok  ] weights (flat, after steps): n=742,656  max|d|=9.095e-13  max rel=1.516e-07  mean|d|=6.001e-17  (run-to-run floor 1.364e-12, element-wise limit 4x)
+
+world=2 matches world=1
+[13:58:12] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 opt=muon world=1 out_dir=/kaggle/working/sow22/dp_mref
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[opt] Muon: 12 matrices = 393216 params (53%), this rank runs 12 of them for 393216 params | lr = schedule x 30 (1.80e-02 at lr_init) | momentum 0.85->0.95 over 500 steps | ns_steps=5 nesterov=1 | wd=0
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 64 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mref/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  1.76 kt/s  vram 0.35 GB  graph 0.01 GB (peak 0.02)  buf 492 hit 492
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mref/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_mref/sow-final.pt + /kaggle/working/sow22/dp_mref/sow-final.pt.dsam
+[13:58:13] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 opt=muon world=1 out_dir=/kaggle/working/sow22/dp_mrefb
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[opt] Muon: 12 matrices = 393216 params (53%), this rank runs 12 of them for 393216 params | lr = schedule x 30 (1.80e-02 at lr_init) | momentum 0.85->0.95 over 500 steps | ns_steps=5 nesterov=1 | wd=0
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=64
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 64 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mrefb/dp_g_r0.bin: 742656 grad elements (own range 742656), 3 without a grad
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  1.72 kt/s  vram 0.35 GB  graph 0.01 GB (peak 0.02)  buf 492 hit 492
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mrefb/dp_w_r0.bin: 742656 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_mrefb/sow-final.pt + /kaggle/working/sow22/dp_mrefb/sow-final.pt.dsam
+[13:58:13] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 opt=muon world=2 zero_cut=ns out_dir=/kaggle/working/sow22/dp_mns
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] zero_cut=ns: cut at 239488 (midpoint 371328, moved -131840) — 6 of 12 matrices and 50.0% of the Newton-Schulz cost to rank 0; halves 239488 vs 503168 params, so rank 0 pushes 503168 elements per phase (midpoint: 371328) over 1 window steps (midpoint: 1)
+[ddp] rank 0/2 on /sow22-645: 3.8 MB pinned staging (503808-element window x 1 iters x 1 ring), own [0,239488) peer [239488,742656), 29+43 pieces  (cut moved -131840 elements so no whole tensor is split)
+[ddp] rank 1/2 on /sow22-645: 3.8 MB pinned staging (503808-element window x 1 iters x 1 ring), own [239488,742656) peer [0,239488), 43+29 pieces  (cut moved -131840 elements so no whole tensor is split)
+[dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 503808 fp32 window = 3.8 MB pinned, 1 window steps per phase, 2 MB cross per rank per phase
+[opt] Muon: 12 matrices = 393216 params (53%), this rank runs 6 of them for 196608 params | lr = schedule x 30 (1.80e-02 at lr_init) | momentum 0.85->0.95 over 500 steps | ns_steps=5 nesterov=1 | wd=0
+[dp] ZeRO-1: Adam state for 42880 of 742656 params (0.00 GB/rank) + 6 Muon buffers for 196608 params (0.00 GB/rank)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 128 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mns/dp_g_r0.bin: 239488 grad elements (own range 239488), 0 without a grad
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_mns/dp_g_r1.bin: 503168 grad elements (own range 503168), 0 without a grad
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.17 kt/s  vram 0.35 GB  graph 0.01 GB (peak 0.01)  buf 495 hit 495  xchg 3+1 ms reduce+gather
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mns/dp_w_r0.bin: 239488 weight elements
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_mns/dp_w_r1.bin: 503168 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_mns/sow-final.pt + /kaggle/working/sow22/dp_mns/sow-final.pt.dsam.r0
+[13:58:14] $ ./build/sow_train n_layer=2 n_embd=128 vocab_size=1024 chunk_len=16 head_size=64 ce_chunk=512 ctx_len=64 micro_bsz=1 accum=1 seed=7 dpcheck=1 steps=1 opt=muon world=2 zero_cut=ns out_dir=/kaggle/working/sow22/dp_mnsb
+[dp] world=2 on 2 GPU(s): rank 0 -> device 0, rank 1 -> device 1
+[build] L=2 D=128 V=1024 ... 742656 params (0.74 M)
+[ddp] zero_cut=ns: cut at 239488 (midpoint 371328, moved -131840) — 6 of 12 matrices and 50.0% of the Newton-Schulz cost to rank 0; halves 239488 vs 503168 params, so rank 0 pushes 503168 elements per phase (midpoint: 371328) over 1 window steps (midpoint: 1)
+[ddp] rank 0/2 on /sow22-652: 3.8 MB pinned staging (503808-element window x 1 iters x 1 ring), own [0,239488) peer [239488,742656), 29+43 pieces  (cut moved -131840 elements so no whole tensor is split)
+[ddp] rank 1/2 on /sow22-652: 3.8 MB pinned staging (503808-element window x 1 iters x 1 ring), own [239488,742656) peer [0,239488), 43+29 pieces  (cut moved -131840 elements so no whole tensor is split)
+[dp] overlap=0, one window at a time (ring=1, the same counters): 1 ring x 503808 fp32 window = 3.8 MB pinned, 1 window steps per phase, 2 MB cross per rank per phase
+[opt] Muon: 12 matrices = 393216 params (53%), this rank runs 6 of them for 196608 params | lr = schedule x 30 (1.80e-02 at lr_init) | momentum 0.85->0.95 over 500 steps | ns_steps=5 nesterov=1 | wd=0
+[dp] ZeRO-1: Adam state for 42880 of 742656 params (0.00 GB/rank) + 6 Muon buffers for 196608 params (0.00 GB/rank)
+[data] synthetic tokens (no corpus) — plumbing/latency only
+[train] bsz=1 ctx=64 accum=1 steps=1  tok/step=128  (world=2: 2 ranks x per-rank batch)
+[lr] exit_tokens=0: no cosine -- lr holds at lr_init=6.000e-04 after a warmup of 267 steps x 128 tokens. Set exit_tokens to the tokens the PLAN consumes to anneal.
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mnsb/dp_g_r0.bin: 239488 grad elements (own range 239488), 0 without a grad
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_mnsb/dp_g_r1.bin: 503168 grad elements (own range 503168), 0 without a grad
+        [r1] step      1 loss=6.9629  vram 0.15 GB
+[step      1] loss=6.9629 (ema 6.9629)  lr=6.00e-06  gnorm=1106.705  3.22 kt/s  vram 0.38 GB  graph 0.01 GB (peak 0.01)  buf 495 hit 495  xchg 0+1 ms reduce+gather
+[dpcheck] rank 0 wrote /kaggle/working/sow22/dp_mnsb/dp_w_r0.bin: 239488 weight elements
+[dpcheck] rank 1 wrote /kaggle/working/sow22/dp_mnsb/dp_w_r1.bin: 503168 weight elements
+[ckpt] saved /kaggle/working/sow22/dp_mnsb/sow-final.pt + /kaggle/working/sow22/dp_mnsb/sow-final.pt.dsam.r0
+[13:58:15] $ python3 scripts/dpcheck.py /kaggle/working/sow22/dp_mref /kaggle/working/sow22/dp_mns --noise /kaggle/working/sow22/dp_mrefb --dp2 /kaggle/working/sow22/dp_mnsb
+[ok  ] grads   (flat, post-reduce): n=742,656  max|d|=1.192e-07  max rel=6.121e-04  mean|d|=5.274e-12  (run-to-run floor 1.788e-07, element-wise limit 4x)
+[ok  ] weights (flat, after steps): n=742,656  max|d|=2.574e-10  max rel=2.500e+00  mean|d|=2.894e-12  (run-to-run floor 2.574e-10, element-wise limit 4x)
+
+world=2 matches world=1
+
+########## 6m. G0 host footprint: off0 ($ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=10240 micro_bsz=1 accum=3 grad_ckpt=1 ce_chunk=256 world=2 opt=adamw data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/mem_off0 steps=12 save_every=0 log_every=30) ##########
+[mem] off0: rc=0 mẫu=57 | MemTotal 31.3 GiB, min MemAvailable 28.85 GiB, bây giờ 30.22 | /dev/shm 14.0 GiB tổng 0.00 GiB used | VmHWM/rank 663:0.00, 664:0.45, 665:0.39
+
+########## 6m. G0 host footprint: off1 ($ ./build/sow_train n_layer=12 n_embd=768 vocab_size=65536 chunk_len=16 head_size=64 ce_chunk=512 seed=42 ctx_len=10240 micro_bsz=1 accum=3 grad_ckpt=1 ce_chunk=256 world=2 opt=adamw ckpt_offload=1 data=/kaggle/input/datasets/tritueviet/sow-math-add8m-data/math_add8m.bin out_dir=/kaggle/working/sow22/mem_off1 steps=12 save_every=0 log_every=30) ##########
+[mem] off1: rc=0 mẫu=61 | MemTotal 31.3 GiB, min MemAvailable 28.83 GiB, bây giờ 30.24 | /dev/shm 14.0 GiB tổng 0.00 GiB used | VmHWM/rank 670:0.00, 671:0.68, 672:0.62
+[mem] delta host/rank do được = 0.23 GiB; công thức L·B·T·C·4 nói 0.35 GiB ở shape này -> 0.66x | G0: 13B cần 8,66 GiB/rank = 17,3 cho hai rank, MemAvailable thấp nhất 28.83 GiB -> ĐẠT
+[14:04:09] $ rm -rf /kaggle/working/sow22/mem_*
+
+########## 7. summary (measured on Tesla T4) ##########
+[done] 456 s on the card
+/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\|'
+  cells[i][c] = re.sub('\\\\\|', '|', cell)
+/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\_'
+  text = re.sub(r'_', '\_', text) # Escape underscores in display text
+[NbConvertApp] Converting notebook __script__.ipynb to html
+[NbConvertApp] Writing 886571 bytes to __results__.html
