@@ -1,0 +1,9 @@
+fastapi>=0.110
+uvicorn[standard]>=0.27
+torch>=2.1        # CPU build is enough for the inference tab
+numpy>=1.24
+# Only deploy/takeover_from_kaggle.py needs these — the app itself talks to the Hub over
+# plain REST. The takeover tool uploads a 2.3 GB checkpoint, which is not something to
+# hand-roll against the LFS protocol.
+huggingface_hub>=0.24
+hf_transfer>=0.1

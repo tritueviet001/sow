@@ -1,0 +1,6 @@
+# ZeroGPU grants the real GPU inside @spaces.GPU; the package is a no-op elsewhere.
+spaces>=0.51.0
+# ZeroGPU supports torch 2.8.0+ (see the compatibility list in the ZeroGPU docs).
+torch>=2.8.0
+numpy>=1.24
+huggingface_hub>=0.24

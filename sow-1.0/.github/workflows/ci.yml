@@ -1,0 +1,83 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        # The CPU wheel index: the default one pulls ~2.5 GB of CUDA libraries that
+        # nothing here uses, and CI has no GPU either.
+        run: |
+          python -m pip install -q --upgrade pip
+          pip install -q "fastapi>=0.110" "uvicorn[standard]>=0.27" httpx
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch numpy
+
+      - name: Byte-check the tokenizer vocab
+        # Every line ends CRLF and the parser reads entries by character offset, so git
+        # normalising line endings would silently corrupt it. Catch that in CI rather
+        # than in a model that decodes to garbage.
+        run: |
+          test "$(md5sum engines/tokenizer/sow_vocab.txt | cut -d' ' -f1)" = d9f460700e1ce6eec776dfec4d09e1a8 \
+            || { echo "::error::sow_vocab.txt has been altered — check .gitattributes"; exit 1; }
+          echo "vocab intact"
+
+      - name: Compile every module
+        # deploy/ too: takeover_from_kaggle.py only ever runs on the server, so a syntax
+        # error there would otherwise be found in the middle of a handover.
+        run: python -m compileall -q app engines deploy tests
+
+      - name: Smoke test
+        run: python -m tests.smoke
+
+  deploy:
+    name: deploy
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    concurrency:
+      # Two deploys at once would race on the same working tree.
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      # Jobs get a clean runner, so the deploy job needs its own checkout — without it
+      # deploy/remote-deploy.sh is simply not on disk.
+      - uses: actions/checkout@v4
+
+      - name: Deploy over SSH
+        env:
+          SSH_KEY:  ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+          SSH_USER: ${{ secrets.DEPLOY_USER }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          ssh -i ~/.ssh/id_ed25519 "$SSH_USER@$SSH_HOST" \
+              "bash -s -- ${{ github.sha }}" < deploy/remote-deploy.sh
+
+      - name: Verify the site is serving the new commit
+        run: |
+          for i in $(seq 1 20); do
+            body=$(curl -fsS https://sow.uptool.io.vn/api/health || true)
+            echo "$body" | grep -q "${GITHUB_SHA:0:12}" && { echo "live: $body"; exit 0; }
+            sleep 5
+          done
+          echo "::error::the site did not come back on ${GITHUB_SHA:0:12}"
+          curl -sS https://sow.uptool.io.vn/api/health || true
+          exit 1

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sow-v1.1 — bảng điều khiển huấn luyện</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🧠</text></svg>">
+</head>
+<body>
+
+<!-- ── login ───────────────────────────────────────────────────────────── -->
+<div id="login" class="login-wrap hidden">
+  <form id="login-form" class="login-card" method="post">
+    <div class="brand"><span class="dot"></span> sow<span class="muted">-v1.1</span></div>
+    <p class="login-sub">Bảng điều khiển huấn luyện son-of-wall trên GPU Kaggle</p>
+    <label>Tên đăng nhập
+      <input name="username" autocomplete="username" required autofocus>
+    </label>
+    <label>Mật khẩu
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="primary block">Đăng nhập</button>
+    <div id="login-err" class="err"></div>
+  </form>
+</div>
+
+<!-- ── app ─────────────────────────────────────────────────────────────── -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span> sow<span class="muted">-v1.1</span></div>
+    <nav class="tabs">
+      <button data-tab="accounts" class="tab active">Tài khoản Kaggle</button>
+      <button data-tab="data"     class="tab">Dữ liệu &amp; Script</button>
+      <button data-tab="training" class="tab">Huấn luyện</button>
+      <button data-tab="infer"    class="tab">Inference</button>
+      <button data-tab="logs"     class="tab">Log hệ thống</button>
+      <button data-tab="settings" class="tab">Cài đặt</button>
+    </nav>
+    <div class="topbar-right">
+      <span id="orch-state" class="pill" title="vòng lặp theo dõi nền"></span>
+      <span id="whoami" class="muted"></span>
+      <button id="logout" class="ghost">Thoát</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. accounts ------------------------------------------------------ -->
+    <section id="tab-accounts" class="tabpane active">
+      <div class="section-head">
+        <h2>Tài khoản Kaggle</h2>
+        <div class="row">
+          <button id="acct-refresh" class="ghost">Đồng bộ quota</button>
+          <button id="acct-export-csv" class="ghost">Export CSV</button>
+          <button id="acct-export-json" class="ghost">Export JSON</button>
+          <button id="acct-add-btn" class="primary">+ Thêm tài khoản</button>
+        </div>
+      </div>
+      <form id="acct-add" class="card inline-form hidden" method="post">
+        <label>Nhãn <input name="label" placeholder="account 1"></label>
+        <label>Kaggle API token (KGAT_…)
+          <input name="token" required placeholder="KGAT_xxxxxxxxxxxxxxxx" autocomplete="off">
+        </label>
+        <label>Username <span class="hint">(bỏ trống để tự dò)</span>
+          <input name="username" placeholder="tự động">
+        </label>
+        <div class="row">
+          <button class="primary" type="submit">Lưu</button>
+          <button class="ghost" type="button" data-close>Huỷ</button>
+        </div>
+        <div class="err"></div>
+      </form>
+      <div id="accounts-list" class="stack"></div>
+    </section>
+
+    <!-- 2a. data --------------------------------------------------------- -->
+    <section id="tab-data" class="tabpane">
+      <div class="grid-2">
+        <div>
+          <div class="section-head"><h2>Hugging Face token</h2>
+            <button id="hf-add-btn" class="primary">+ Thêm token</button></div>
+          <form id="hf-add" class="card inline-form hidden" method="post">
+            <label>Nhãn <input name="label" placeholder="hf chính"></label>
+            <label>Token (hf_…) <input name="token" required autocomplete="off"></label>
+            <div class="row"><button class="primary" type="submit">Lưu</button>
+              <button class="ghost" type="button" data-close>Huỷ</button></div>
+            <div class="err"></div>
+          </form>
+          <div id="hf-list" class="stack"></div>
+        </div>
+        <div>
+          <div class="section-head"><h2>Dataset (.bin / .idx)</h2>
+            <button id="ds-add-btn" class="primary">+ Thêm dataset</button></div>
+          <form id="ds-add" class="card inline-form hidden" method="post">
+            <label>Token dùng để tải <select name="hf_token_id" required></select></label>
+            <label>HF repo <span class="hint">owner/name</span>
+              <input name="repo_id" required placeholder="tritueviet/sow-pretrain"></label>
+            <label>Loại repo
+              <select name="repo_type"><option value="dataset">dataset</option>
+                <option value="model">model</option></select></label>
+            <div class="row">
+              <button type="button" id="ds-browse" class="ghost">Liệt kê file trong repo</button>
+            </div>
+            <label>File .bin <input name="bin_path" list="bin-options" required placeholder="data/train.bin">
+              <datalist id="bin-options"></datalist></label>
+            <label>File .idx <span class="hint">(tuỳ chọn)</span>
+              <input name="idx_path" list="idx-options" placeholder="data/train.idx">
+              <datalist id="idx-options"></datalist></label>
+            <label>Nhãn <input name="label" placeholder="pretrain 2B token"></label>
+            <div class="row"><button class="primary" type="submit">Lưu</button>
+              <button class="ghost" type="button" data-close>Huỷ</button></div>
+            <div class="err"></div>
+          </form>
+          <div id="ds-list" class="stack"></div>
+        </div>
+      </div>
+
+      <div class="section-head"><h2>Repo Hugging Face đang dùng</h2>
+        <span class="muted small">vào = dataset trainer đọc · ra = repo relay giữ checkpoint</span>
+      </div>
+      <div id="hf-repos" class="stack"></div>
+
+      <div class="section-head"><h2>Script huấn luyện</h2>
+        <div class="row">
+          <select id="script-picker"></select>
+          <button id="script-fork" class="ghost">Tạo bản sao để sửa</button>
+          <button id="script-preview" class="ghost">Xem kernel sẽ push</button>
+          <button id="script-save" class="primary">Lưu</button>
+        </div>
+      </div>
+      <div id="script-meta" class="muted mono small"></div>
+      <div class="editor-wrap">
+        <textarea id="script-editor" spellcheck="false" wrap="off"></textarea>
+      </div>
+      <div id="script-msg" class="msg"></div>
+    </section>
+
+    <!-- 2c. training ----------------------------------------------------- -->
+    <section id="tab-training" class="tabpane">
+      <div class="section-head">
+        <h2>Job huấn luyện</h2>
+        <button id="job-add-btn" class="primary">+ Job mới</button>
+      </div>
+      <form id="job-add" class="card inline-form hidden" method="post">
+        <div class="grid-2">
+          <div class="stack">
+            <label>Tên job <input name="name" required placeholder="sow-ternary pretrain"></label>
+            <label>Loại training <select name="trainer" required></select></label>
+            <label>Script <select name="script_id" required></select></label>
+            <label>Dataset <select name="datasource_id" required></select></label>
+          </div>
+          <div class="stack">
+            <label>HF token (relay checkpoint) <select name="hf_token_id" required></select></label>
+            <label>Repo lưu checkpoint <span class="hint">owner/name — sẽ tự tạo, public</span>
+              <input name="ckpt_repo" required placeholder="tritueviet/sow-ternary-ckpt"></label>
+            <label>Số session tối đa <span class="hint">0 = chạy tới khi đủ exit_tokens</span>
+              <input name="max_sessions" type="number" min="0" value="0"></label>
+            <label>Tài khoản Kaggle <span class="hint">chạy lần lượt theo thứ tự chọn</span></label>
+            <div id="job-accounts" class="checks"></div>
+          </div>
+        </div>
+        <label>CFG overrides <span class="hint">JSON, ghi đè vào khối CFG của script</span>
+          <textarea name="cfg_overrides" rows="4" class="mono"
+            >{"time_budget_min": 500, "exit_tokens": 0, "ckpt_every_min": 30}</textarea></label>
+        <div class="row"><button class="primary" type="submit">Tạo job</button>
+          <button class="ghost" type="button" data-close>Huỷ</button></div>
+        <div class="err"></div>
+      </form>
+      <div id="jobs-list" class="stack"></div>
+    </section>
+
+    <!-- 3. inference ----------------------------------------------------- -->
+    <section id="tab-infer" class="tabpane">
+      <div class="section-head"><h2>Inference (CPU) &amp; đo token/giây</h2>
+        <div class="row">
+          <button id="infer-unload" class="ghost">Giải phóng model</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row wrap">
+          <label class="grow">Checkpoint <select id="infer-ckpt"></select></label>
+          <label>Chế độ trọng số
+            <select id="infer-bitnet">
+              <option value="">theo loại training</option>
+              <option value="1">ternary (BitNet)</option>
+              <option value="0">fp32 thô</option>
+            </select></label>
+          <button id="infer-load" class="primary">Nạp model</button>
+        </div>
+        <div id="infer-model" class="muted mono small"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="stack">
+          <div class="card">
+            <label>Prompt mẫu <select id="prompt-picker"></select></label>
+            <label>Prompt
+              <textarea id="infer-prompt" rows="4" placeholder="123 + 456 = ?"></textarea></label>
+            <div class="row wrap">
+              <label class="narrow">max tokens <input id="infer-max" type="number" value="200" min="1" max="2000"></label>
+              <label class="narrow">temperature <input id="infer-temp" type="number" value="1.0" step="0.1" min="0" max="2"></label>
+              <label class="narrow">top-p <input id="infer-topp" type="number" value="0.9" step="0.05" min="0" max="1"></label>
+              <label class="narrow check"><input id="infer-raw" type="checkbox"> raw (bỏ template)</label>
+            </div>
+            <div class="row">
+              <button id="infer-run" class="primary">Chạy</button>
+              <button id="infer-bench" class="ghost">Benchmark 3 prompt mẫu</button>
+            </div>
+          </div>
+        </div>
+        <div class="stack">
+          <div id="infer-stats" class="statgrid"></div>
+          <div class="card grow">
+            <div class="card-title">Kết quả</div>
+            <pre id="infer-out" class="out"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- 4. logs ---------------------------------------------------------- -->
+    <section id="tab-logs" class="tabpane">
+      <div class="section-head">
+        <h2>Log hệ thống</h2>
+        <div class="row wrap">
+          <label class="narrow">Mức
+            <select id="log-level">
+              <option value="">tất cả</option>
+              <option value="INFO">INFO+</option>
+              <option value="WARNING">WARNING+</option>
+              <option value="ERROR">ERROR</option>
+            </select></label>
+          <label>Tìm <input id="log-q" placeholder="job=1, kaggle, Traceback…"></label>
+          <label class="narrow">Số dòng <input id="log-limit" type="number" value="300"
+            min="50" max="5000" step="50"></label>
+          <label class="narrow check"><input id="log-auto" type="checkbox" checked> tự tải lại 15s</label>
+          <button id="log-refresh" class="ghost">Tải lại</button>
+        </div>
+      </div>
+      <div id="orch-card" class="card"></div>
+      <div class="muted mono small" id="log-path"></div>
+      <pre id="log-out" class="out tall"></pre>
+    </section>
+
+    <!-- 6. settings ------------------------------------------------------ -->
+    <section id="tab-settings" class="tabpane">
+      <div class="section-head"><h2>Cài đặt</h2></div>
+      <form id="pw-change" class="card" method="post">
+        <label>Mật khẩu hiện tại
+          <input name="current_password" type="password"
+            autocomplete="current-password" required>
+        </label>
+        <label>Mật khẩu mới <span class="hint">(từ 8 ký tự, không khoảng trắng)</span>
+          <input name="new_password" type="password" autocomplete="new-password" required>
+        </label>
+        <label>Nhập lại mật khẩu mới
+          <input name="confirm_password" type="password" autocomplete="new-password" required>
+        </label>
+        <div class="row"><button class="primary" type="submit">Đổi mật khẩu</button></div>
+        <div class="err"></div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head"><span id="modal-title"></span>
+      <button id="modal-close" class="ghost">✕</button></div>
+    <pre id="modal-body" class="out"></pre>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

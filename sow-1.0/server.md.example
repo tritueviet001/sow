@@ -1,0 +1,12 @@
+username: admin
+password: change-me
+
+
+IP 1: 0.0.0.0
+account: root
+pass: change-me
+
+
+IP 2: 0.0.0.0
+account: opc
+pass: change-me

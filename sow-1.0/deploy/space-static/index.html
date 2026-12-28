@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SOW Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,450;0,9..144,600;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+  rel="stylesheet"
+/>
+<style>
+  :root {
+    --bg: #f2e9d8;
+    --bg-grain-a: #00000006;
+    --bg-grain-b: #ffffff08;
+    --paper: #fbf6ea;
+    --ink: #26301f;
+    --ink-soft: #5b6350;
+    --line: #cdbe98;
+    --rust: #b6512c;
+    --rust-ink: #fff7ef;
+    --pine: #35492f;
+    --pine-soft: #e4e9da;
+    --gold: #a9791f;
+    --dusk: #8a4a5a;
+    --ok: #3f7d4a;
+    --err: #b6402c;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #181c14;
+      --bg-grain-a: #ffffff05;
+      --bg-grain-b: #00000030;
+      --paper: #20261a;
+      --ink: #ece3cf;
+      --ink-soft: #a8a68f;
+      --line: #40402c;
+      --rust: #e08a5b;
+      --rust-ink: #241207;
+      --pine: #b9d1ac;
+      --pine-soft: #29331f;
+      --gold: #d8b158;
+      --dusk: #d99cae;
+      --ok: #79c17f;
+      --err: #e08a6f;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(ellipse at top left, var(--bg-grain-b), transparent 55%),
+      radial-gradient(ellipse at bottom right, var(--bg-grain-a), transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 960px; margin: 0 auto; padding: 2.25rem 1.25rem 3rem; }
+
+  /* Chat + config on the left, suggestion prompts pinned to the right so they stay
+     reachable while scrolling the chat. Collapses to a single column on narrow/mobile
+     screens, where the suggestions fall below the composer instead. */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 280px); gap: 1.5rem; align-items: start; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .sidebar { position: sticky; top: 1rem; }
+  @media (max-width: 860px) {
+    .sidebar { position: static; }
+  }
+
+  .masthead { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 0.35rem; }
+  .wordmark {
+    font-family: "Fraunces", serif;
+    font-weight: 600;
+    font-size: 2.1rem;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .wordmark em { font-style: italic; font-weight: 500; color: var(--rust); }
+  .engine {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-size: 0.72rem; letter-spacing: 0.02em;
+    color: var(--ink-soft);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 0.3rem 0.65rem 0.3rem 0.5rem;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+  .engine.has-error {
+    display: flex; white-space: normal; border-radius: 12px; align-items: flex-start;
+    border-color: color-mix(in srgb, var(--err) 55%, var(--line));
+  }
+  .engine.has-error .dot { margin-top: 0.35rem; }
+  .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--gold); flex: none; }
+  .dot.ready { background: var(--ok); }
+  .dot.error { background: var(--err); }
+  .dot.loading { background: var(--gold); animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+  .rule { border: none; border-top: 1px solid var(--line); margin: 1rem 0 1.1rem; position: relative; }
+  .rule::after {
+    content: "· ✦ ·"; position: absolute; left: 50%; top: -0.62rem; transform: translateX(-50%);
+    background: var(--bg); padding: 0 0.6rem; color: var(--line); font-size: 0.7rem; letter-spacing: 0.2em;
+  }
+
+  .loadbar { height: 3px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 0.9rem 0 0; }
+  .loadbar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--gold), var(--rust)); transition: width 0.2s ease; }
+  .loadbar[hidden] { display: none; }
+
+  .capabilities-label {
+    font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--ink-soft); margin: 0 0 0.55rem;
+  }
+  .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0 0 1.4rem; padding: 0; }
+  .chips li {
+    font-size: 0.84rem; padding: 0.4rem 0.75rem; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--paper); color: var(--ink);
+  }
+  .chips li:nth-child(1) { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); }
+  .chips li:nth-child(2) { border-color: color-mix(in srgb, var(--pine) 45%, var(--line)); }
+  .chips li:nth-child(3) { border-color: color-mix(in srgb, var(--dusk) 40%, var(--line)); }
+  .chips li:nth-child(4) { border-color: color-mix(in srgb, var(--rust) 45%, var(--line)); }
+
+  .chat-panel {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 1px 0 var(--line) inset, 0 8px 24px -18px #0006;
+    padding: 0.9rem; margin-bottom: 0.85rem;
+  }
+  .chat { display: flex; flex-direction: column; gap: 0.65rem; min-height: 38vh; max-height: 52vh; overflow-y: auto; padding: 0.2rem; }
+  .chat:empty::before {
+    content: "Bắt đầu bằng một câu hỏi, hoặc chọn gợi ý bên dưới.";
+    color: var(--ink-soft); font-style: italic; font-family: "Fraunces", serif; font-size: 0.95rem;
+    margin: auto; text-align: center;
+  }
+  .msg { padding: 0.55rem 0.85rem; border-radius: 12px; white-space: pre-wrap; max-width: 82%; line-height: 1.45; font-size: 0.95rem; }
+  .msg.user { align-self: flex-end; background: var(--rust); color: var(--rust-ink); border-bottom-right-radius: 4px; }
+  .msg.assistant {
+    align-self: flex-start; background: var(--pine-soft); color: var(--ink);
+    border-left: 3px solid var(--pine); border-bottom-left-radius: 4px;
+  }
+  details.think {
+    align-self: flex-start; max-width: 88%; border-left: 2px dashed var(--line);
+    padding: 0.3rem 0 0.3rem 0.7rem; color: var(--ink-soft);
+  }
+  details.think summary {
+    cursor: pointer; font-size: 0.78rem; letter-spacing: 0.02em; list-style: none;
+    font-family: "IBM Plex Mono", monospace;
+  }
+  details.think summary::-webkit-details-marker { display: none; }
+  details.think summary::before { content: "▸ "; }
+  details.think[open] summary::before { content: "▾ "; }
+  .think-body { white-space: pre-wrap; font-family: "Fraunces", serif; font-style: italic; font-size: 0.87rem; margin-top: 0.3rem; }
+
+  .composer { display: flex; gap: 0.5rem; margin-bottom: 1.35rem; }
+  #input {
+    flex: 1; padding: 0.65rem 0.9rem; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--paper); color: var(--ink); font: inherit; font-size: 0.95rem;
+  }
+  #input:focus { outline: none; border-color: var(--rust); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rust) 18%, transparent); }
+  #send {
+    padding: 0.65rem 1.15rem; border-radius: 10px; border: none; background: var(--rust); color: var(--rust-ink);
+    font: inherit; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: transform 0.1s ease;
+  }
+  #send:hover:not(:disabled) { transform: translateY(-1px); }
+  #send:disabled, #input:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .examples-label {
+    font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--ink-soft); margin: 0 0 0.6rem;
+  }
+  .examples { margin-bottom: 1.1rem; }
+  .example-group { margin-bottom: 0.9rem; }
+  .example-group h3 {
+    font-family: "IBM Plex Mono", monospace; font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--ink-soft); margin: 0 0 0.4rem; font-weight: 500;
+  }
+  .example-row { display: flex; flex-direction: column; flex-wrap: wrap; gap: 0.4rem; }
+  .example-row button {
+    font: inherit; font-size: 0.8rem; padding: 0.45rem 0.7rem; border-radius: 10px; text-align: left;
+    border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer;
+  }
+  .example-row button:hover { background: var(--pine-soft); border-color: var(--ink-soft); }
+  @media (max-width: 860px) {
+    .example-row { flex-direction: row; }
+    .example-row button { border-radius: 999px; background: transparent; }
+  }
+
+  .params {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--paper); padding: 0.7rem 0.9rem; margin-bottom: 0.5rem;
+  }
+  .params-head { font-weight: 600; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; margin: 0 0 0.8rem; }
+  .hint { font-weight: 400; font-size: 0.78rem; color: var(--ink-soft); }
+  .params-body { display: flex; flex-direction: column; gap: 0.65rem; }
+  .param-row { display: grid; grid-template-columns: 6rem 1fr 3rem; align-items: center; gap: 0.6rem; font-size: 0.85rem; }
+  .param-row output { font-family: "IBM Plex Mono", monospace; font-size: 0.78rem; text-align: right; color: var(--ink-soft); }
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; height: 2px; background: var(--line); border-radius: 999px; outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--rust); cursor: pointer;
+    border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--rust);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 14px; height: 14px; border-radius: 50%; background: var(--rust); cursor: pointer; border: 2px solid var(--paper);
+  }
+  .think-toggle { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; cursor: pointer; }
+  .think-toggle input { width: 1rem; height: 1rem; accent-color: var(--rust); }
+
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div class="wordmark">SOW <em>Chat</em></div>
+      <div class="engine" id="engine"><span class="dot loading" id="dot"></span><span id="status">khởi động…</span></div>
+    </header>
+    <div class="loadbar" id="loadbar"><div class="loadbar-fill" id="progressFill"></div></div>
+    <hr class="rule" />
+
+    <section aria-label="Model làm tốt ở">
+      <p class="capabilities-label">Trả lời tốt nhất ở</p>
+      <ul class="chips">
+        <li>🪪 Câu nhận diện</li>
+        <li>🌿 Công dụng sức khỏe / thảo dược</li>
+        <li>💡 Lời khuyên &amp; kỹ năng sống</li>
+        <li>✍️ Văn phong sáng tạo (thơ, kể chuyện)</li>
+      </ul>
+    </section>
+
+    <div class="layout">
+      <div class="main-col">
+        <main class="chat-panel">
+          <div id="chat" class="chat"></div>
+        </main>
+
+        <form id="composer" class="composer">
+          <input id="input" type="text" placeholder="Nhắn gì đó cho SOW…" disabled autocomplete="off" />
+          <button id="send" type="submit" disabled>Gửi</button>
+        </form>
+
+        <section class="params">
+          <div class="params-head">⚙️ Tham số <span class="hint">— chỉnh temperature, top-p, số token tối đa. Temperature 0 = luôn cho cùng một kết quả, dùng khi muốn so sánh giữa các máy; trên 0 thì mỗi lần trả lời một khác.</span></div>
+          <div class="params-body">
+            <div class="param-row">
+              <label for="temperature">Temperature</label>
+              <input type="range" id="temperature" min="0" max="1.5" step="0.05" value="0.7" />
+              <output id="temperature-out">0.70</output>
+            </div>
+            <div class="param-row">
+              <label for="top-p">Top-p</label>
+              <input type="range" id="top-p" min="0.1" max="1" step="0.05" value="0.9" />
+              <output id="top-p-out">0.90</output>
+            </div>
+            <div class="param-row">
+              <label for="max-tokens">Max tokens</label>
+              <input type="range" id="max-tokens" min="128" max="4096" step="128" value="1024" />
+              <output id="max-tokens-out">1024</output>
+            </div>
+            <label class="think-toggle">
+              <input type="checkbox" id="thinking" checked />
+              🧠 Chế độ suy luận (thinking)
+            </label>
+            <p class="hint" style="margin: -0.4rem 0 0 1.6rem;">Bật để model lập luận trước khi trả lời.</p>
+          </div>
+        </section>
+      </div>
+
+      <aside class="sidebar">
+        <p class="examples-label">Gợi ý câu hỏi</p>
+        <div class="examples" id="examples"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module" src="js/chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# The tokenizer vocab is data, not text: every line ends CRLF and its parser slices the
+# line by character offsets. Git's autocrlf normalisation strips 65,529 CR bytes, which
+# shifts those offsets and yields a corrupt tokenizer on clone. Ship the bytes verbatim.
+engines/tokenizer/sow_vocab.txt -text -diff
+deploy/space/engine/tokenizer/sow_vocab.txt -text -diff

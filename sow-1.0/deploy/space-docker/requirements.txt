@@ -1,0 +1,7 @@
+gradio==5.34.0
+# gradio 5.34 imports requests without declaring it, and huggingface_hub 1.x no longer
+# pulls it in (it moved to httpx). Without this line the Space dies on `import gradio`.
+requests
+# Downloads the checkpoint from the relay repo at startup. 1.x transfers over Xet, so
+# hf_transfer is not installed here — HF_XET_HIGH_PERFORMANCE in the Dockerfile replaces it.
+huggingface_hub>=1.0
