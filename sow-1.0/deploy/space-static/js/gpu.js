@@ -100,7 +100,10 @@ const NO_ADAPTER_HELP =
 
 export async function requestGpuDevice() {
   if (!("gpu" in navigator)) throw new Error("navigator.gpu missing — trình duyệt không hỗ trợ WebGPU");
-  const adapter = await navigator.gpu.requestAdapter();
+  // Prefer a discrete/high-throughput adapter when the system exposes both an integrated
+  // and a discrete GPU. Browsers may still choose their platform default when several
+  // discrete adapters are present, but this avoids asking for a battery-saving adapter.
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) throw new Error(NO_ADAPTER_HELP);
 
   // requestDevice() defaults to the spec's minimum limits (128 MiB per storage buffer
