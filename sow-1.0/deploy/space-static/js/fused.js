@@ -696,7 +696,7 @@ export class FusedRwkv {
   _dispatch(pass, op, bg) {
     pass.setPipeline(op.pipeline);
     pass.setBindGroup(0, bg);
-    pass.dispatchWorkgroups(Math.ceil(op.outDim / 64));
+    pass.dispatchWorkgroups(Math.ceil(op.outDim / 8));
   }
 
   async forward(token, _state) {

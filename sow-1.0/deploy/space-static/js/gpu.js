@@ -19,6 +19,9 @@ struct Params { outDim: u32, inDim: u32, alpha: f32, _pad: u32 };
 @group(0) @binding(1) var<storage, read> packed: array<u32>;
 @group(0) @binding(2) var<storage, read> x: array<f32>;
 @group(0) @binding(3) var<storage, read_write> y: array<f32>;
+const LANES_PER_OUTPUT: u32 = 32u;
+const OUTPUTS_PER_WORKGROUP: u32 = 8u;
+var<workgroup> partial: array<f32, 256>;
 
 fn code_at(flatIdx: u32) -> f32 {
   let word = packed[flatIdx >> 4u];
@@ -28,16 +31,27 @@ fn code_at(flatIdx: u32) -> f32 {
   return 0.0;
 }
 
-@compute @workgroup_size(64)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let o = gid.x;
-  if (o >= params.outDim) { return; }
+@compute @workgroup_size(256)
+fn main(@builtin(local_invocation_id) lid: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>) {
+  let lane = lid.x & 31u;
+  let o = group.x * OUTPUTS_PER_WORKGROUP + (lid.x >> 5u);
   var acc: f32 = 0.0;
-  let base = o * params.inDim;
-  for (var i: u32 = 0u; i < params.inDim; i = i + 1u) {
-    acc = acc + code_at(base + i) * x[i];
+  if (o < params.outDim) {
+    let base = o * params.inDim;
+    for (var i: u32 = lane; i < params.inDim; i = i + LANES_PER_OUTPUT) {
+      acc = acc + code_at(base + i) * x[i];
+    }
   }
-  y[o] = acc * params.alpha;
+  partial[lid.x] = acc;
+  workgroupBarrier();
+  var stride: u32 = LANES_PER_OUTPUT / 2u;
+  loop {
+    if (stride == 0u) { break; }
+    if (lane < stride) { partial[lid.x] = partial[lid.x] + partial[lid.x + stride]; }
+    workgroupBarrier();
+    stride = stride / 2u;
+  }
+  if (lane == 0u && o < params.outDim) { y[o] = partial[lid.x] * params.alpha; }
 }`;
 
 const DENSE_WGSL = `
@@ -46,17 +60,31 @@ struct Params { outDim: u32, inDim: u32 };
 @group(0) @binding(1) var<storage, read> w: array<f32>;
 @group(0) @binding(2) var<storage, read> x: array<f32>;
 @group(0) @binding(3) var<storage, read_write> y: array<f32>;
+const LANES_PER_OUTPUT: u32 = 32u;
+const OUTPUTS_PER_WORKGROUP: u32 = 8u;
+var<workgroup> partial: array<f32, 256>;
 
-@compute @workgroup_size(64)
-fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
-  let o = gid.x;
-  if (o >= params.outDim) { return; }
+@compute @workgroup_size(256)
+fn main(@builtin(local_invocation_id) lid: vec3<u32>, @builtin(workgroup_id) group: vec3<u32>) {
+  let lane = lid.x & 31u;
+  let o = group.x * OUTPUTS_PER_WORKGROUP + (lid.x >> 5u);
   var acc: f32 = 0.0;
-  let base = o * params.inDim;
-  for (var i: u32 = 0u; i < params.inDim; i = i + 1u) {
-    acc = acc + w[base + i] * x[i];
+  if (o < params.outDim) {
+    let base = o * params.inDim;
+    for (var i: u32 = lane; i < params.inDim; i = i + LANES_PER_OUTPUT) {
+      acc = acc + w[base + i] * x[i];
+    }
   }
-  y[o] = acc;
+  partial[lid.x] = acc;
+  workgroupBarrier();
+  var stride: u32 = LANES_PER_OUTPUT / 2u;
+  loop {
+    if (stride == 0u) { break; }
+    if (lane < stride) { partial[lid.x] = partial[lid.x] + partial[lid.x + stride]; }
+    workgroupBarrier();
+    stride = stride / 2u;
+  }
+  if (lane == 0u && o < params.outDim) { y[o] = partial[lid.x]; }
 }`;
 
 // On Linux, Chrome/Chromium's WebGPU backend needs Vulkan explicitly turned on — Chrome
@@ -201,7 +229,7 @@ export class GpuBackbone {
     const pass = encoder.beginComputePass();
     pass.setPipeline(op.pipeline);
     pass.setBindGroup(0, op.bindGroup);
-    pass.dispatchWorkgroups(Math.ceil(op.outDim / 64));
+    pass.dispatchWorkgroups(Math.ceil(op.outDim / 8));
     pass.end();
     encoder.copyBufferToBuffer(this.yBuf, 0, this.readBuf, 0, op.outDim * 4);
     device.queue.submit([encoder.finish()]);
