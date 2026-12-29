@@ -9,9 +9,9 @@ import { buildFusedModel } from "./fused.js";
 
 const qs = new URLSearchParams(location.search);
 const WEIGHTS_URL = qs.get("weights") ||
-  "https://huggingface.co/tritueviet/sow-ternary-mini-identity-relay/resolve/main/sow-ternary-web.bin";
+  "https://huggingface.co/tritueviet/sow-ternary-mini-sft-211/resolve/main/sow-ternary-web.bin";
 const VOCAB_URL = qs.get("vocab") ||
-  "https://huggingface.co/tritueviet/sow-ternary-mini-identity-relay/resolve/main/sow_vocab.json";
+  "https://huggingface.co/tritueviet/sow-ternary-mini-sft-211/resolve/main/sow_vocab.json";
 
 const STOP = "\n\nUser:";
 const THINK_TITLE = "🧠 Suy luận";

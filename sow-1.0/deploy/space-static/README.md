@@ -12,7 +12,7 @@ short_description: Chat tritueviet, suy luận bằng WebGPU ngay trình duyệt
 # 💬 SOW Chat (WebGPU, static Space)
 
 Bản Space **không có server** cho model
-[`tritueviet/sow-ternary-mini-identity-relay`](https://huggingface.co/tritueviet/sow-ternary-mini-identity-relay).
+[`tritueviet/sow-ternary-mini-sft-211`](https://huggingface.co/tritueviet/sow-ternary-mini-sft-211).
 `deploy/space` (Gradio/ZeroGPU) và `deploy/space-docker` (Docker/CPU) đều cần một tiến
 trình torch chạy phía server; bản này thay bằng một trang tĩnh (`sdk: static`, miễn phí,
 không cần PRO) mà toàn bộ forward pass RWKV-7 + ternary dequant + tokenizer + sampling
@@ -52,7 +52,7 @@ tools/verify_cpu.mjs   (dev only) chạy model_cpu.js bằng Node, so token-id v
 ## Weights lấy từ đâu
 
 Space không commit weights. `js/chat.js` tải `sow-ternary-web.bin` + `sow_vocab.json`
-thẳng từ repo model `tritueviet/sow-ternary-mini-identity-relay` lúc trang mở lên (2 file
+thẳng từ repo model `tritueviet/sow-ternary-mini-sft-211` lúc trang mở lên (2 file
 này được sinh một lần bằng `deploy/export_web_weights.py` — xem docstring của script đó
 để biết định dạng). Muốn trỏ vào bản khác thì thêm `?weights=...&vocab=...` vào URL.
 
