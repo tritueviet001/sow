@@ -15,6 +15,7 @@ const VOCAB_URL = qs.get("vocab") ||
 
 const STOP = "\n\nUser:";
 const THINK_TITLE = "🧠 Suy luận";
+const THINK_TOKEN_BUDGET = 128;
 
 const el = {
   status: document.getElementById("status"),
@@ -157,6 +158,9 @@ async function respond(userText) {
 
   const opener = thinking ? " <think" : "";
   const ids = tok.encode(`User: ${userText}\n\nAssistant:${opener}`);
+  const closeThinkIds = thinking ? tok.encode("</think>") : [];
+  const thinkBudget = Math.min(THINK_TOKEN_BUDGET,
+    Math.max(16, maxTokens - closeThinkIds.length - 32));
 
   const state = model.newState();
   let logits = null;
@@ -167,11 +171,14 @@ async function respond(userText) {
   let answerDiv = thinking ? null : addMessage("assistant", "");
   let thinkBody = thinking ? addThinkPanel() : null;
   const genIds = []; // exposed on window for numeric verification against the Python/CPU-JS engines
+  let generatedTokens = 0;
+  let thinkTokens = 0;
 
-  for (let i = 0; i < maxTokens; i++) {
+  while (generatedTokens < maxTokens) {
     const nxt = sample(logits, temperature, topP);
     if (nxt === 0) break;
     genIds.push(nxt);
+    generatedTokens++;
     const piece = dec.push(tok.idx2token.get(nxt));
     if (piece) text += piece;
     logits = await model.forward(nxt, state);
@@ -179,7 +186,24 @@ async function respond(userText) {
     if (stopped) text = text.slice(0, -STOP.length);
 
     if (thinking) {
-      const { thought, answer, closed } = splitThink(text);
+      let parsed = splitThink(text);
+      if (!parsed.closed && !stopped) {
+        thinkTokens++;
+        if (thinkTokens >= thinkBudget) {
+          // Close an overlong thought in the token stream as well as in the UI, so the
+          // model conditions its remaining budget on the answer phase.
+          for (const closeId of closeThinkIds) {
+            if (generatedTokens >= maxTokens) break;
+            genIds.push(closeId);
+            generatedTokens++;
+            const closePiece = dec.push(tok.idx2token.get(closeId));
+            if (closePiece) text += closePiece;
+            logits = await model.forward(closeId, state);
+          }
+          parsed = splitThink(text);
+        }
+      }
+      const { thought, answer, closed } = parsed;
       thinkBody.textContent = thought.trim();
       if (closed && answer && !answerDiv) answerDiv = addMessage("assistant", "");
       if (answerDiv) answerDiv.textContent = answer;
